@@ -76,8 +76,6 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::delete('/profile/api-tokens/{tokenId}', [ApiTokenController::class, 'destroy'])
         ->whereNumber('tokenId')
         ->name('profile.api-tokens.destroy');
-    Route::get('/profile/claude-skill', [ApiTokenController::class, 'skill'])
-        ->name('profile.claude-skill');
     Route::post('/suggestions', [SuggestionController::class, 'store'])
         ->name('suggestions.store');
     Route::post('/dashboard/suggestions', [SuggestionController::class, 'store'])

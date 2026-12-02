@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\BrandController;
 use App\Http\Controllers\Api\V1\CatalogModelController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\ClaudeController;
 use App\Http\Controllers\Api\V1\CustomSaleController;
 use App\Http\Controllers\Api\V1\InventoryLocationController;
 use App\Http\Controllers\Api\V1\InventoryStatusController;
@@ -33,6 +34,9 @@ Route::prefix('v1')
     ->middleware(['auth:sanctum', 'api.user', 'abilities:read'])
     ->group(function () use ($referenceData) {
         Route::get('me', MeController::class)->name('me');
+
+        Route::get('claude/guide', [ClaudeController::class, 'guide'])->name('claude.guide');
+        Route::get('claude/skill', [ClaudeController::class, 'skill'])->name('claude.skill');
 
         Route::get('trucks', [TruckController::class, 'index'])
             ->middleware('permission:trucks.view')

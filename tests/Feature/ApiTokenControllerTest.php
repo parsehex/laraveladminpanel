@@ -21,7 +21,7 @@ class ApiTokenControllerTest extends TestCase
         return $user;
     }
 
-    public function test_creating_a_token_shows_it_once_with_a_claude_settings_snippet(): void
+    public function test_creating_a_token_shows_a_claude_code_setup_prompt_once(): void
     {
         $user = $this->staffUser();
 
@@ -36,18 +36,24 @@ class ApiTokenControllerTest extends TestCase
         $this->assertSame('Claude Code laptop', $token->name);
         $this->assertSame(['read'], $token->abilities);
 
-        $this->actingAs($user)->get(route('admin.profile.edit'))
-            ->assertOk()
-            ->assertSee($plainTextToken)
-            ->assertSee('ADMIN_API_TOKEN')
-            ->assertSee('Claude Code laptop');
+        $profile = $this->actingAs($user)->get(route('admin.profile.edit'));
+
+        $profile->assertOk();
+        $profile->assertSee('Paste this into Claude Code');
+        $profile->assertSee('Claude Code laptop');
+        $profile->assertViewHas('claudeSetupPrompt', function (string $prompt) use ($plainTextToken, $user) {
+            return str_contains($prompt, '"ADMIN_API_URL": "'.url('/api/v1').'"')
+                && str_contains($prompt, '"ADMIN_API_TOKEN": "'.$plainTextToken.'"')
+                && str_contains($prompt, url('/api/v1').'/claude/skill" -o ~/.claude/skills/admin-api/SKILL.md')
+                && str_contains($prompt, '('.$user->name.')');
+        });
 
         $this->withToken($plainTextToken)->getJson(route('api.v1.me'))
             ->assertOk()
             ->assertJsonPath('data.id', $user->id);
     }
 
-    public function test_the_token_is_not_shown_again_on_later_visits(): void
+    public function test_the_token_and_setup_prompt_are_not_shown_again_on_later_visits(): void
     {
         $user = $this->staffUser();
         $user->createToken('Existing', ['read']);
@@ -55,6 +61,8 @@ class ApiTokenControllerTest extends TestCase
         $this->actingAs($user)->get(route('admin.profile.edit'))
             ->assertOk()
             ->assertSee('Existing')
+            ->assertViewHas('claudeSetupPrompt', null)
+            ->assertDontSee('Paste this into Claude Code')
             ->assertDontSee('ADMIN_API_TOKEN');
     }
 
@@ -85,18 +93,5 @@ class ApiTokenControllerTest extends TestCase
             ->delete(route('admin.profile.api-tokens.destroy', $mine->id))
             ->assertRedirect(route('admin.profile.edit'));
         $this->assertModelMissing($mine);
-    }
-
-    public function test_the_claude_skill_downloads_with_this_sites_api_url(): void
-    {
-        $user = $this->staffUser();
-
-        $response = $this->actingAs($user)->get(route('admin.profile.claude-skill'));
-
-        $response->assertOk();
-        $response->assertHeader('Content-Disposition', 'attachment; filename="SKILL.md"');
-        $this->assertStringStartsWith("---\nname: admin-api\n", $response->getContent());
-        $this->assertStringContainsString(url('/api/v1'), $response->getContent());
-        $this->assertStringContainsString('$ADMIN_API_TOKEN', $response->getContent());
     }
 }

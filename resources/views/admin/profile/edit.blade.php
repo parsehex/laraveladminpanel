@@ -39,40 +39,47 @@
         </div>
 
         <div class="space-y-6 p-6">
-            <p class="text-sm text-gray-600">
-                An API token lets Claude Code (or another tool) look up trucks, inventory, models, parts and sales as you.
-                It can see exactly what your account can see in the admin, and it is read-only for now.
-            </p>
+            <div class="space-y-2 text-sm text-gray-600">
+                <p>
+                    An API token lets Claude Code look up trucks, inventory, models, parts and sales as you.
+                    It can see exactly what your account can see here, and it can't change anything.
+                </p>
+                <p>
+                    <span class="font-semibold text-gray-800">To connect Claude Code:</span>
+                    create a token below, then copy the instructions that appear and paste them into Claude Code. It sets everything up for you.
+                    Claude always reads the latest instructions from this site, so you won't need to redo this when things change.
+                </p>
+            </div>
 
-            @if (session('api_token'))
-                @php
-                    $settingsSnippet = json_encode(['env' => ['ADMIN_API_TOKEN' => session('api_token')]], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-                @endphp
+            @if ($claudeSetupPrompt)
                 <div class="rounded-md border border-green-300 bg-green-50 p-4 space-y-3">
-                    <p class="text-sm font-semibold text-green-900">
-                        <i class="fas fa-key mr-1"></i>Your new token. Copy it now; it won't be shown again.
-                    </p>
-                    <div class="flex gap-2">
-                        <input type="text" readonly value="{{ session('api_token') }}"
-                               class="min-w-0 flex-1 rounded-md border border-green-300 bg-white px-3 py-2 font-mono text-sm text-gray-900"
-                               onclick="this.select()">
-                        <button type="button" data-copy-text="{{ session('api_token') }}"
-                                class="inline-flex h-[38px] w-[42px] flex-shrink-0 items-center justify-center rounded-md bg-green-700 text-white hover:bg-green-800"
-                                aria-label="Copy token" title="Copy token">
-                            <i class="fas fa-copy"></i>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-sm font-semibold text-green-900">
+                            <i class="fas fa-terminal mr-1"></i>Paste this into Claude Code
+                        </p>
+                        <button type="button" data-copy-text="{{ $claudeSetupPrompt }}"
+                                class="inline-flex items-center rounded-md bg-green-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-800">
+                            <i class="fas fa-copy mr-2"></i>Copy instructions
                         </button>
                     </div>
-                    <div>
-                        <div class="mb-1 flex items-center justify-between">
-                            <p class="text-sm text-green-900">For Claude Code, add this to <code class="font-mono">~/.claude/settings.json</code> (merge with anything already there):</p>
-                            <button type="button" data-copy-text="{{ $settingsSnippet }}"
-                                    class="inline-flex items-center rounded-md px-2 py-1 text-xs font-semibold text-green-800 hover:bg-green-100"
-                                    title="Copy settings">
-                                <i class="fas fa-copy mr-1"></i>Copy
+                    <pre class="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md bg-slate-900 p-3 text-xs text-slate-100">{{ $claudeSetupPrompt }}</pre>
+                    <p class="text-xs text-green-900">
+                        This is the only time the token is shown. It includes your token, so only paste it into Claude Code, not into email or chat.
+                        If you lose it, revoke the token and create a new one.
+                    </p>
+                    <details class="text-xs text-green-900">
+                        <summary class="cursor-pointer font-semibold">Just the token, for other tools</summary>
+                        <div class="mt-2 flex gap-2">
+                            <input type="text" readonly value="{{ $newApiToken }}"
+                                   class="min-w-0 flex-1 rounded-md border border-green-300 bg-white px-3 py-2 font-mono text-sm text-gray-900"
+                                   onclick="this.select()">
+                            <button type="button" data-copy-text="{{ $newApiToken }}"
+                                    class="inline-flex h-[38px] w-[42px] flex-shrink-0 items-center justify-center rounded-md bg-green-700 text-white hover:bg-green-800"
+                                    aria-label="Copy token" title="Copy token">
+                                <i class="fas fa-copy"></i>
                             </button>
                         </div>
-                        <pre class="overflow-x-auto rounded-md bg-slate-900 p-3 text-xs text-slate-100">{{ $settingsSnippet }}</pre>
-                    </div>
+                    </details>
                 </div>
             @endif
 
@@ -128,18 +135,10 @@
                 </table>
             </div>
 
-            <div class="rounded-md bg-gray-50 p-4">
-                <h3 class="mb-2 text-sm font-semibold text-gray-900">Set up Claude Code</h3>
-                <ol class="list-decimal space-y-2 pl-5 text-sm text-gray-700">
-                    <li>Create a token above and add the settings snippet it shows to <code class="font-mono">~/.claude/settings.json</code>.</li>
-                    <li>
-                        <a href="{{ route('admin.profile.claude-skill') }}" class="font-semibold text-blue-700 hover:underline"><i class="fas fa-download mr-1"></i>Download the Claude skill</a>
-                        and save it as <code class="font-mono">~/.claude/skills/admin-api/SKILL.md</code>.
-                    </li>
-                    <li>Restart Claude Code, then ask something like “what’s still in Testing on our newest truck?”</li>
-                </ol>
-                <p class="mt-3 text-xs text-gray-500">API base URL: <code class="font-mono">{{ $apiBaseUrl }}</code></p>
-            </div>
+            <p class="text-xs text-gray-500">
+                Once it's set up, try asking Claude Code something like “what’s still in Testing on our newest truck?”
+                Revoking a token cuts off anything using it immediately.
+            </p>
         </div>
     </div>
 </div>

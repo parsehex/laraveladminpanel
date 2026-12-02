@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 /**
  * Personal API tokens for the signed-in user, managed from their Profile page.
@@ -41,21 +40,5 @@ class ApiTokenController extends Controller
         return redirect()
             ->route('admin.profile.edit')
             ->with('success', __('API token ":name" revoked.', ['name' => $token->name]));
-    }
-
-    /**
-     * The Claude Code skill that teaches Claude how to call this site's API.
-     */
-    public function skill(): Response
-    {
-        $markdown = view('api.claude-skill', [
-            'baseUrl' => url('/api/v1'),
-            'siteUrl' => url('/'),
-        ])->render();
-
-        return response($markdown, 200, [
-            'Content-Type' => 'text/markdown; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="SKILL.md"',
-        ]);
     }
 }
