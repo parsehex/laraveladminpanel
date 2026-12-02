@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ApiTokenController;
 use App\Http\Controllers\Admin\ApplianceDemanufactureController;
 use App\Http\Controllers\Admin\ApplianceRepairController;
 use App\Http\Controllers\Admin\ApplianceTestingController;
@@ -70,6 +71,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         ->name('profile.password.edit');
     Route::put('/profile/change-password', [ProfileController::class, 'updatePassword'])
         ->name('profile.password.update');
+    Route::post('/profile/api-tokens', [ApiTokenController::class, 'store'])
+        ->name('profile.api-tokens.store');
+    Route::delete('/profile/api-tokens/{tokenId}', [ApiTokenController::class, 'destroy'])
+        ->whereNumber('tokenId')
+        ->name('profile.api-tokens.destroy');
+    Route::get('/profile/claude-skill', [ApiTokenController::class, 'skill'])
+        ->name('profile.claude-skill');
     Route::post('/suggestions', [SuggestionController::class, 'store'])
         ->name('suggestions.store');
     Route::post('/dashboard/suggestions', [SuggestionController::class, 'store'])

@@ -2,9 +2,13 @@
 
 namespace App\Exceptions;
 
+use App\Models\Model as CatalogModel;
+use App\Models\TruckAppliance;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -25,6 +29,10 @@ class Handler extends ExceptionHandler
      */
     public function register(): void
     {
+        $this->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson()
+        );
+
         $this->renderable(function (AuthorizationException $e, Request $request) {
             if ($request->routeIs('admin.*')) {
                 abort(403, __('You do not have permission to access :module.', [
@@ -33,9 +41,35 @@ class Handler extends ExceptionHandler
             }
         });
 
+        $this->renderable(function (NotFoundHttpException $e, Request $request) {
+            $missing = $e->getPrevious();
+
+            if ($request->is('api/*') && $missing instanceof ModelNotFoundException) {
+                return response()->json([
+                    'message' => $this->apiNotFoundMessage($missing),
+                ], 404);
+            }
+        });
+
         $this->reportable(function (Throwable $e) {
             //
         });
+    }
+
+    /**
+     * Name the missing record in API terms (e.g. "item", not App\Models\TruckAppliance).
+     */
+    private function apiNotFoundMessage(ModelNotFoundException $e): string
+    {
+        $label = match ($e->getModel()) {
+            TruckAppliance::class => 'item',
+            CatalogModel::class => 'model',
+            default => str(class_basename((string) $e->getModel()))->snake(' ')->toString(),
+        };
+
+        $ids = implode(', ', array_map('strval', (array) $e->getIds()));
+
+        return $ids === '' ? "No {$label} found." : "No {$label} found with ID {$ids}.";
     }
 
     private function routeModuleLabel(Request $request): string

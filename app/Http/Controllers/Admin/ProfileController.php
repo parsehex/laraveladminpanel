@@ -11,6 +11,8 @@ class ProfileController extends Controller
     {
         return view('admin.profile.edit', [
             'user' => $request->user(),
+            'apiTokens' => $request->user()->tokens()->latest()->get(),
+            'apiBaseUrl' => url('/api/v1'),
         ]);
     }
 

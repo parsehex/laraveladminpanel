@@ -1,0 +1,201 @@
+---
+name: admin-api
+description: Look up live data from the inventory admin site at {!! $siteUrl !!} (trucks, appliance and furniture items, product models, categories, brands, statuses, locations, parts, sales) through its read-only REST API. Use whenever a task needs current data from the admin site, such as finding an item by unit label or serial, checking what is on a truck, checking which models, categories or serials already exist before building a truck import CSV, or totaling sales for a period.
+---
+
+# Inventory admin API (read-only)
+
+- API base URL: `{!! $baseUrl !!}`
+- Admin site: `{!! $siteUrl !!}`
+
+## Calling the API
+
+Every request needs the user's token, which is in the `ADMIN_API_TOKEN` environment variable:
+
+```bash
+curl -s -H "Authorization: Bearer $ADMIN_API_TOKEN" "{!! $baseUrl !!}/items?search=WF-003-116"
+```
+
+- Always reference the token as `$ADMIN_API_TOKEN`. Never print it, echo it, or write it into files or messages.
+- If `ADMIN_API_TOKEN` is empty, stop and tell the user to create a token under **API access** on their Profile page ({!! $siteUrl !!}/admin/profile), add it to `~/.claude/settings.json` under `"env"`, and restart Claude Code.
+- URL-encode query values (`Show Room` → `Show%20Room`), or use `curl -G --data-urlencode "status=Show Room" ...`.
+- Responses can be large. Pipe them through `jq` (or `python3 -m json.tool`) and pick out the fields you need.
+- If you're unsure what the user can access, call `GET /me` first. The token has exactly the permissions of the user's account.
+
+Errors are JSON `{"message": "..."}`:
+
+| Code | Meaning |
+| --- | --- |
+| 401 | Token missing, wrong, or revoked |
+| 403 | The user's account lacks permission for that endpoint, or the account is inactive |
+| 404 | No record with that ID |
+| 422 | Invalid filter value; the message says which one |
+| 429 | Rate limit (60 requests per minute); wait, then retry |
+
+## Pagination
+
+List endpoints return `{"data": [...], "links": {...}, "meta": {...}}`. Useful `meta` fields: `total`, `current_page`, `last_page`, `per_page`.
+
+- `per_page` defaults to 50 and is capped at 200. Use `page` to step through, or follow `links.next` until it is `null`.
+- Check `meta.total` before fetching every page of a large list.
+- `/categories`, `/brands`, `/statuses` and `/locations` return everything at once as `{"data": [...]}`.
+
+## How the data fits together
+
+- **Truck**: one truckload of inventory, named like `WF-003` or `PCMH-002`. Every item belongs to one truck.
+- **Item**: a single physical unit, either an appliance or furniture.
+  - `unit_label` is the truck name plus a number, like `WF-003-116`.
+  - Sticker QR codes encode the item `id`.
+  - `type` (`appliance` / `furniture`) comes from the item's category.
+- **Model**: a catalog product model (`model_number`), shared by many items. An item points at its model via `model.id`.
+- **Status**: the item's place in the workflow, such as Triage, Testing, Repair, Cleaning, Ready, Show Room, Sold, Demanufacture or Scrap.
+  - Get the real list from `/statuses`.
+  - Items with no status are reported as `Triage`.
+- **Money**: plain numbers in dollars.
+  - `our_cost` is what we paid ("Our Cost" in the admin).
+  - `parts_cost` is the cost of parts added to the item.
+  - `total_cost` = `our_cost` + `parts_cost`.
+  - The rest are `msrp` and `sold_price`.
+- **Links**: every record has a `url` to its admin page. Give that link to the user when you refer to a record.
+- **Matching and data quality**: text filters are case-insensitive. Data is typed by hand and is not perfectly consistent; for example, brands `Whirlpool` and `WHIRLPOOL` both exist. Match loosely, and say so when near-duplicates matter.
+
+## Endpoints
+
+All endpoints are `GET`. Paths are relative to the API base URL.
+
+### `/me`
+The current user: name, roles, permissions, and info about this token.
+
+### `/trucks` (needs trucks.view)
+
+**Filters:**
+- `search`: name contains
+- `status`: truck status (`active`, `inactive`, `breakdown`)
+- `item_status`: only trucks that have items in these statuses (comma-separated)
+- `sort`: `id`, `name`, `arrival_date` or `created_at`
+- `direction`: `asc` or `desc`
+
+The default order is newest first.
+
+**Fields:**
+- `id`, `name`, `status`, `arrival_date`, `notes`, `url`
+- `units_on_truck`, `cost_of_truck`, `shipping_cost`
+- `item_count`, and `status_counts` as `{status: count}`
+- `total_msrp`, `total_our_cost`
+- `revenue_to_date`: sum of sold prices
+
+### `/trucks/{id}`
+One truck with the same fields. To list its items, use `/items?truck_id={id}`.
+
+### `/items` (needs inventory.view)
+Covers items on trucks that haven't been deleted.
+
+**Filters:**
+- `search`: contains-match on serial, unit label, product name, brand, location and model number. A plain number also matches the item `id`.
+- `status`: one or more statuses, comma-separated (for example `status=Ready,Show%20Room`). `Triage` includes items with no status.
+- `type`: `appliance` or `furniture`
+- `truck_id`, `category_id`, `model_id`
+- `model_number`, `serial_number`, `unit_label`: exact match, ignoring case
+- `brand`, `subcategory`, `location`: contains
+- `created_from`, `created_to`: date the item was added (`YYYY-MM-DD`)
+- `sort`: `id`, `created_at`, `updated_at`, `unit_label`, `status`, `sold_at`, `our_cost` or `msrp`. Use with `direction`.
+
+**Fields:**
+- Identity: `id`, `unit_label`, `type`, `serial_number`, `url`
+- Where it is: `status`, `location`, `truck {id, name}`
+- What it is: `category {id, name, type}`, `subcategory`, `model {id, model_number}`, `brand`, `product_name`, `quantity`, `receiving_condition`, `fuel_type`
+- Money: `msrp`, `our_cost`, `parts_cost`, `total_cost`
+- Sale: `sold_price`, `sold_by`, `sold_at`
+- Returns: `original_order_number`, `return_reason`, `return_problems`
+- Other: `photo_count`, `assembled_at` and `assembled_by` (furniture only), `created_at`, `updated_at`
+
+### `/items/{id}`
+One item with two extra lists:
+- `parts`: parts put on the item, with `part_number`, `description`, `cost` and `added_by`
+- `status_history`: newest first, with `status`, `notes`, `changed_by` and `changed_at`
+
+### `/models` (needs models.view)
+
+**Filters:**
+- `search`: model number, product name or brand contains
+- `model_number`: exact match
+- `brand`: contains
+- `category_id`, `type`
+- `sort`: `id`, `model_number`, `brand` or `created_at`
+
+**Fields:** `id`, `model_number`, `product_name`, `brand`, `msrp`, `variations`, `category`, `parts_count`, `url`.
+
+### `/models/{id}`
+One model, plus the catalog parts linked to it.
+
+### `/categories`
+Active categories, each with its `subcategories`. Optional filters: `type`, and `include_inactive=1`.
+
+### `/brands`
+Active brands. Optional filters: `search`, `include_inactive=1`.
+
+### `/statuses`
+The status catalog in workflow order. Optional filter: `include_archived=1`.
+
+Fields:
+- `name`, `color`, `is_system`, `archived`
+- `item_count`: items currently in this status
+- `auto_location`: where an item is moved automatically when it enters this status
+
+### `/locations`
+Floor locations, with `name`, `item_count` and `in_catalog`. `in_catalog: false` means a free-text label typed on items that isn't a managed location.
+
+### `/parts` (needs parts.view)
+
+**Filters:**
+- `search`: part number, name, cross reference, or compatible model number
+- `part_number`: exact
+- `model_id`, or `model_number` (exact): parts compatible with that model
+- `in_stock`: `1` or `0`
+- `sort`: `id`, `part_number`, `total_stock` or `updated_at`
+
+**Fields:** `id`, `part_number`, `product_name`, `make`, `item`, `total_stock`, `retail_price`, `your_price`, `cross_reference`, and `compatible_models` as `[{id, model_number}]`.
+
+### `/sales` (needs sales.view)
+Sold items, in the same shape as `/items`. The response also includes `summary` {`sold_count`, `sold_total`, `cost_total` (sum of `our_cost`), `profit`}, covering **everything matching the filters**, not just the current page.
+
+**Filters:**
+- `sold_from`, `sold_to`: `YYYY-MM-DD`. The sale date is `sold_at`, or the last update for old records that have none.
+- `search`, `type`, `truck_id`, `sold_by`
+- `sort`: `sold_at`, `sold_price` or `id`
+
+### `/custom-sales` (needs sales.view)
+Sales of things that were never in inventory (entered by model and serial only). It has the same `summary` and the filters `sold_from`, `sold_to` and `search`.
+
+Full sales for a period = `/sales` summary + `/custom-sales` summary. The admin dashboard counts it the same way.
+
+## Recipes
+
+**Find an item from a sticker, label or serial:** call `/items?search=<value>`. If there is exactly one match, get the details from `/items/{id}`.
+
+**What's left on a truck:** `/trucks?search=<name>` gives the id and `status_counts`. Then call `/items?truck_id=<id>&status=Testing` (or whichever statuses).
+
+**Sales for a month:** call `/sales?sold_from=YYYY-MM-01&sold_to=YYYY-MM-DD&per_page=1` and read `summary`. Do the same with `/custom-sales` and add the two together.
+
+**Preparing a truck import CSV** (the admin's Import button on a truck page). Look things up first so the CSV reuses what already exists:
+
+- **Truck:** `/trucks?search=<name>`.
+- **Next unit number:** `/items?truck_id=<id>&sort=unit_label&direction=desc&per_page=1` gives the highest unit label. Labels are `{truck name}-{###}`, for example `WF-003-190`.
+- **Category and subcategory:** use exact names from `/categories?type=appliance` or `/categories?type=furniture`. Don't invent new ones unless the user agrees.
+- **Models:** check each model number with `/models?model_number=<value>`. When a model exists, reuse its `brand`, `product_name` and `msrp` so they stay consistent.
+- **Duplicates:** check serials with `/items?serial_number=<value>`.
+- **Statuses:** a `status` column must use a name from `/statuses`.
+
+CSV columns, in the same format as the truck page's Export:
+
+`Unit Label, Category, Sub-Category, Brand, Model #, Product Name, Quantity, Our Cost, Serial #, Receiving Condition, MSRP, Fuel Type, Status`
+
+- Receiving Condition is `A-Grade`, `B-Grade`, `C-Grade` or `D-Grade`.
+- A row whose Unit Label (or, without one, Serial #) matches an existing item on that truck **updates** that item instead of adding a new one.
+- Model # may be blank. Don't make up model numbers or serials: if a label can't be read, leave the field blank and list those rows for the user to check.
+- MSRP is required on every row. Our Cost should be filled in too, or ask the user how to set it, rather than leaving it at 0.
+- There is no notes column. Ask the user before adding condition notes to Product Name, because Product Name shows everywhere in the admin.
+
+## Limits
+
+This API is read-only: nothing can be created or changed through it. When the user wants a change, tell them where to make it in the admin, using the record's `url`.
