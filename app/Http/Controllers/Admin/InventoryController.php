@@ -17,6 +17,7 @@ use App\Support\DataTable;
 use App\Support\FurnitureModelGroups;
 use App\Support\InventoryCostRange;
 use App\Support\InventoryLocations;
+use App\Support\ItemSales;
 use App\Support\PageSize;
 use App\Support\TruckPricing;
 use App\Support\UserPreferences;
@@ -414,10 +415,7 @@ class InventoryController extends Controller
             'location' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $appliance->update([
-            'location' => $data['location'] ?? null,
-            'updated_by' => $request->user()->id,
-        ]);
+        $appliance->applyLocation($data['location'] ?? null, $request->user());
 
         return back()->with('success', __('Location updated successfully.'));
     }
@@ -481,7 +479,7 @@ class InventoryController extends Controller
         return back()->with('success', __('Status updated successfully.'));
     }
 
-    public function updateSoldDetails(Request $request, TruckAppliance $appliance)
+    public function updateSoldDetails(Request $request, TruckAppliance $appliance, ItemSales $sales)
     {
         abort_unless($request->user()?->can('appliance.edit'), 403);
         abort_unless($appliance->status === 'Sold', 404);
@@ -492,28 +490,7 @@ class InventoryController extends Controller
             'sold_at' => ['nullable', 'date'],
         ]);
 
-        $update = [
-            'status' => 'Sold',
-            'sold_price' => $data['sold_price'],
-            'sold_by' => $data['sold_by'],
-            'updated_by' => $request->user()->id,
-        ];
-
-        if (! empty($data['sold_at'])) {
-            $update['sold_at'] = $data['sold_at'];
-        }
-
-        if (blank($appliance->location)) {
-            $update['location'] = InventoryStatus::autoLocationFor('Sold');
-        }
-
-        $appliance->update($update);
-
-        UserAction::log('update_sold_price', $appliance->id, [
-            'new_price' => $data['sold_price'],
-            'new_sold_by' => $data['sold_by'],
-            'new_sold_at' => $data['sold_at'] ?? null,
-        ]);
+        $sales->updateSoldDetails($appliance, $data, $request->user());
 
         return back()->with('success', __('Sold details updated.'));
     }

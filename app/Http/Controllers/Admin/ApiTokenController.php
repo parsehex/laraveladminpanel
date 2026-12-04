@@ -12,19 +12,25 @@ use Illuminate\Http\Request;
 class ApiTokenController extends Controller
 {
     /**
-     * Abilities granted to new tokens. The API is read-only for now.
-     *
-     * @var list<string>
+     * Every token can read. Lookups need this ability.
      */
-    public const ABILITIES = ['read'];
+    public const READ = 'read';
+
+    /**
+     * Tokens created with "Allow changes" can also call write endpoints (still limited by the owner's permissions).
+     */
+    public const WRITE = 'write';
 
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'token_name' => ['required', 'string', 'max:100'],
+            'allow_changes' => ['nullable', 'boolean'],
         ]);
 
-        $token = $request->user()->createToken($data['token_name'], self::ABILITIES);
+        $abilities = $request->boolean('allow_changes') ? [self::READ, self::WRITE] : [self::READ];
+
+        $token = $request->user()->createToken($data['token_name'], $abilities);
 
         return redirect()
             ->route('admin.profile.edit')

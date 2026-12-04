@@ -1,4 +1,4 @@
-# Inventory admin API guide (read-only)
+# Inventory admin API guide
 
 This is the current guide for the inventory admin site's API. The site serves it live, so it always matches the API.
 
@@ -25,16 +25,16 @@ curl -s -H "Authorization: Bearer $ADMIN_API_TOKEN" "$ADMIN_API_URL/items?search
 - If you get a 401, the token was revoked or replaced. Tell the user to create a new one under **API access** on their Profile page ({!! $siteUrl !!}/admin/profile) and paste the setup instructions it shows into Claude Code.
 - URL-encode query values (`Show Room` → `Show%20Room`), or use `curl -G --data-urlencode "status=Show Room" ...`.
 - Responses can be large. Pipe them through `jq` (or `python3 -m json.tool`) and pick out the fields you need.
-- If you're unsure what the user can access, call `GET /me` first. The token has exactly the permissions of the user's account.
+- If you're unsure what the user can access, call `GET /me` first. The token has exactly the permissions of the user's account. `token.abilities` includes `write` only if the token is allowed to make changes.
 
 Errors are JSON `{"message": "..."}`:
 
 | Code | Meaning |
 | --- | --- |
 | 401 | Token missing, wrong, or revoked |
-| 403 | The user's account lacks permission for that endpoint, or the account is inactive |
+| 403 | The user's account lacks permission for that endpoint, the account is inactive, or (on a change) the token is look-up only |
 | 404 | No record with that ID |
-| 422 | Invalid filter value; the message says which one |
+| 422 | Invalid filter or field value; `errors` says which field and why |
 | 429 | Rate limit (60 requests per minute); wait, then retry |
 
 ## Pagination
@@ -57,16 +57,16 @@ List endpoints return `{"data": [...], "links": {...}, "meta": {...}}`. Useful `
   - Get the real list from `/statuses`.
   - Items with no status are reported as `Triage`.
 - **Money**: plain numbers in dollars.
-  - `our_cost` is what we paid ("Our Cost" in the admin).
+  - `our_cost` is what we paid ("Our Cost" in the admin). It's calculated, not entered: the truck's cost is spread across its items by MSRP share, so adding an item or changing an MSRP shifts `our_cost` on the other items on that truck.
   - `parts_cost` is the cost of parts added to the item.
   - `total_cost` = `our_cost` + `parts_cost`.
   - The rest are `msrp` and `sold_price`.
 - **Links**: every record has a `url` to its admin page. Give that link to the user when you refer to a record.
 - **Matching and data quality**: text filters are case-insensitive. Data is typed by hand and is not perfectly consistent; for example, brands `Whirlpool` and `WHIRLPOOL` both exist. Match loosely, and say so when near-duplicates matter.
 
-## Endpoints
+## Looking things up
 
-All endpoints are `GET`. Paths are relative to the API base URL.
+These endpoints are `GET`. Paths are relative to the API base URL.
 
 ### `/me`
 The current user: name, roles, permissions, and info about this token.
@@ -182,6 +182,8 @@ Full sales for a period = `/sales` summary + `/custom-sales` summary. The admin 
 
 **Sales for a month:** call `/sales?sold_from=YYYY-MM-01&sold_to=YYYY-MM-DD&per_page=1` and read `summary`. Do the same with `/custom-sales` and add the two together.
 
+**Adding a truckload of items:** for a handful of items, add them directly with `POST /trucks/{id}/items` (see Making changes). For a large batch, a CSV for the admin's Import button is usually better, because the user gets to review every row on screen before anything is saved. Ask the user which they prefer. Either way, do the lookups below first.
+
 **Preparing a truck import CSV** (the admin's Import button on a truck page). Look things up first so the CSV reuses what already exists:
 
 - **Truck:** `/trucks?search=<name>`.
@@ -201,6 +203,92 @@ CSV columns, in the same format as the truck page's Export:
 - MSRP is required on every row. Our Cost should be filled in too, or ask the user how to set it, rather than leaving it at 0.
 - There is no notes column. Ask the user before adding condition notes to Product Name, because Product Name shows everywhere in the admin.
 
-## Limits
+## Making changes
 
-This API is read-only: nothing can be created or changed through it. When the user wants a change, tell them where to make it in the admin, using the record's `url`.
+Changes need a token created with **Allow changes**. A look-up-only token gets a 403 that says so; tell the user to create a new token on their Profile page if they want Claude to make changes. Each change also needs the same permission as doing it in the admin.
+
+Every change is saved under the user's name and marked **via API** (with the token's name) in the item's status history and the admin's User Actions log, so people can tell it apart from changes made by hand.
+
+**Rules for making changes:**
+- **Confirm first.** Before any change, tell the user exactly what will change: which items (unit label and link), and the old and new values. Wait for a clear yes. For more than a few items, show the full list before starting.
+- **Look before you write.** Fetch the item first and check that it's the one the user means, especially when you found it by search.
+- **One step at a time on failure.** If a change returns 422, read `errors`, fix the request or ask the user. Don't retry blindly. If part of a batch fails, stop and report what did and didn't change.
+- **Report back.** Afterwards, summarize what changed, with links.
+- Things this API can't do (deleting, photos, adding parts to an item, moving an item to another truck, editing trucks or models): tell the user to do it in the admin, linking the record's `url`.
+
+Send changes as JSON:
+
+```bash
+curl -s -X PATCH -H "Authorization: Bearer $ADMIN_API_TOKEN" -H "Content-Type: application/json" \
+  "$ADMIN_API_URL/items/2264/status" -d '{"status": "Show Room", "notes": "Moved to the floor"}'
+```
+
+Changes that act on one item return the updated item, in the same shape as `GET /items/{id}`.
+
+### POST `/trucks/{id}/items` (needs appliance.create)
+Add one item to a truck. Its unit label is assigned automatically (the truck's next number), and its model is matched or created from `model_number` + `msrp`, the same as the admin form.
+
+- `category` (required): an exact category name from `/categories`. A new name creates a category only if the user has category.create; send `item_type` (`appliance` / `furniture`) with it.
+- `brand` (required), `receiving_condition` (required: `A-Grade`, `B-Grade`, `C-Grade` or `D-Grade`)
+- `model_number`, `serial_number`: required for appliances, optional for furniture
+- `msrp`, `product_name`, `subcategory`, `fuel_type` (Ranges and Dryers only)
+- `original_order_number`, `return_reason`, `return_problems`
+- `status`: optional starting status (not Sold). Without it the item starts in Triage.
+
+Returns 201 with the new item.
+
+### PATCH `/items/{id}` (needs appliance.edit)
+Edit an item's details. Send only the fields to change, using the same fields as adding an item (except `status`). Existing gaps on the item (for example no receiving condition) don't block an edit; a field you send is validated like the admin form.
+
+- An item can't switch between appliance and furniture.
+- Changing `model_number` or `msrp` re-matches the model (and may create one), and recalculates `our_cost` across the truck.
+- Status, location, sale details, unit label and cost each have their own endpoint or can't be set; sending them returns a 422 pointing to the right place.
+
+### PATCH `/items/{id}/status` (needs appliance.edit)
+- `status` (required): a name from `/statuses`, but not `Sold` (use `/sell`)
+- `notes`, `parts_ordered` (true/false)
+
+Some statuses move the item automatically (see `auto_location` in `/statuses`).
+
+### PATCH `/items/{id}/location` (needs appliance.edit)
+- `location` (required, may be `null` to clear): free text. Prefer an existing name from `/locations`.
+
+### POST `/items/{id}/sell` (needs sales.create)
+Mark an item sold by the user, right now. This is the same as Sales Tracking, so it counts in the dashboard's sales.
+
+- `sold_price` (required)
+
+Returns 422 if the item is already sold.
+
+### PATCH `/items/{id}/sale` (needs sales.edit or appliance.edit)
+Correct a sold item's sale.
+
+- `sold_price` (required)
+- `sold_by` (defaults to the current seller)
+- `sold_at` (`YYYY-MM-DD` or a date-time)
+
+### POST `/custom-sales` (needs sales.create)
+Record a sale of something that was never in inventory.
+
+- `model_number`, `serial_number`, `sold_price`, `estimated_cost` (all required)
+
+### POST `/models` (needs models.create)
+Add a catalog model. Check `/models?model_number=` first; the same number can exist only with a different MSRP.
+
+- `model_number`, `item_type` (`appliance` / `furniture`) and `category_id` (a category of that type) are required
+- `product_name`, `brand`, `msrp`
+
+### POST `/models/{id}/furniture-actions` (needs appliance.edit)
+The furniture model page's quick actions, by count. Units are picked oldest-received first, after any listed in `unit_ids`.
+
+- `action` (required): `sell`, `status`, `assemble`, `location` or `add`
+- `count` (required, 1–1000): how many units
+- `unit_ids`: specific units to use first
+- `status`: required for `status` and `add` (not Sold)
+- `sold_price`: required for `sell` (per unit)
+- `location`: for `location`
+- `truck_id`: required for `add` (must be an active truck)
+- `notes`
+- `override`: `true` lets the action use units outside the usual rule (for example selling units that aren't Ready or in the Show Room) once eligible ones run out. Only use it when the user asks.
+
+Returns `{action, count, overridden_unit_ids, data: [the affected items]}`. A 422 explains when there aren't enough eligible units.

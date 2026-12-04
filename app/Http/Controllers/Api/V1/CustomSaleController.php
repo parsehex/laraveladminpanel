@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Resources\V1\CustomSaleResource;
 use App\Models\CustomSale;
+use App\Support\ItemSales;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
@@ -65,5 +67,27 @@ class CustomSaleController extends ApiController
                     'profit' => round($soldTotal - $costTotal, 2),
                 ],
             ]);
+    }
+
+    /**
+     * Record a sale of something that was never in inventory, sold by the token's owner now.
+     */
+    public function store(Request $request, ItemSales $sales): JsonResponse
+    {
+        $data = $request->validate([
+            'model_number' => ['required', 'string', 'max:255'],
+            'serial_number' => ['required', 'string', 'max:255'],
+            'sold_price' => ['required', 'numeric', 'min:0'],
+            'estimated_cost' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $sale = $sales->recordCustomSale([
+            'model_number' => $data['model_number'],
+            'serial_number' => $data['serial_number'],
+            'sold_price' => $data['sold_price'],
+            'estimated_price' => $data['estimated_cost'],
+        ], $request->user());
+
+        return (new CustomSaleResource($sale))->response()->setStatusCode(201);
     }
 }

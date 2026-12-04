@@ -5,9 +5,13 @@ use App\Http\Controllers\Api\V1\CatalogModelController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\ClaudeController;
 use App\Http\Controllers\Api\V1\CustomSaleController;
+use App\Http\Controllers\Api\V1\FurnitureActionController;
 use App\Http\Controllers\Api\V1\InventoryLocationController;
 use App\Http\Controllers\Api\V1\InventoryStatusController;
 use App\Http\Controllers\Api\V1\ItemController;
+use App\Http\Controllers\Api\V1\ItemLocationController;
+use App\Http\Controllers\Api\V1\ItemSaleController;
+use App\Http\Controllers\Api\V1\ItemStatusController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\PartController;
 use App\Http\Controllers\Api\V1\SaleController;
@@ -16,7 +20,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| API Routes (v1, read-only)
+| API Routes (v1)
 |--------------------------------------------------------------------------
 |
 | Authenticate with a personal access token created on the admin Profile page:
@@ -82,4 +86,40 @@ Route::prefix('v1')
         Route::get('custom-sales', [CustomSaleController::class, 'index'])
             ->middleware('permission:sales.view')
             ->name('custom-sales.index');
+
+        /*
+        | Changes. Tokens need the "write" ability ("Allow changes" on the Profile page) on top of the
+        | owner's permission. Changes are recorded as made via the API (see App\Support\ActionSource).
+        */
+        Route::middleware('abilities:write')->group(function () {
+            Route::post('trucks/{truck}/items', [ItemController::class, 'store'])
+                ->middleware('permission:appliance.create')
+                ->name('items.store');
+            Route::patch('items/{item}', [ItemController::class, 'update'])
+                ->middleware('permission:appliance.edit')
+                ->name('items.update');
+            Route::patch('items/{item}/status', ItemStatusController::class)
+                ->middleware('permission:appliance.edit')
+                ->name('items.status.update');
+            Route::patch('items/{item}/location', ItemLocationController::class)
+                ->middleware('permission:appliance.edit')
+                ->name('items.location.update');
+            Route::post('items/{item}/sell', [ItemSaleController::class, 'store'])
+                ->middleware('permission:sales.create')
+                ->name('items.sell');
+            Route::patch('items/{item}/sale', [ItemSaleController::class, 'update'])
+                ->middleware('permission:sales.edit|appliance.edit')
+                ->name('items.sale.update');
+
+            Route::post('custom-sales', [CustomSaleController::class, 'store'])
+                ->middleware('permission:sales.create')
+                ->name('custom-sales.store');
+
+            Route::post('models', [CatalogModelController::class, 'store'])
+                ->middleware('permission:models.create')
+                ->name('models.store');
+            Route::post('models/{model}/furniture-actions', FurnitureActionController::class)
+                ->middleware('permission:appliance.edit')
+                ->name('models.furniture-actions');
+        });
     });

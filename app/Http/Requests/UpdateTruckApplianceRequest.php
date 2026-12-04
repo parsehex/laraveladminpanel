@@ -36,7 +36,7 @@ class UpdateTruckApplianceRequest extends FormRequest
             'msrp' => ['nullable', 'numeric', 'min:0'],
             'fuel_type' => ['nullable', 'string', 'max:255'],
             'receiving_condition' => ['required', Rule::in(TruckAppliance::RECEIVING_CONDITIONS)],
-            'status' => ['nullable', Rule::in(InventoryStatus::assignableNames($this->route('appliance')?->status))],
+            'status' => ['nullable', Rule::in(InventoryStatus::assignableNames($this->appliance()?->status))],
             'original_order_number' => ['nullable', 'string', 'max:255'],
             'return_reason' => ['nullable', 'string', 'max:255'],
             'return_problems' => ['nullable', 'string', 'max:5000'],
@@ -47,7 +47,7 @@ class UpdateTruckApplianceRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
-                $appliance = $this->route('appliance');
+                $appliance = $this->appliance();
 
                 if (! $appliance instanceof TruckAppliance || $validator->errors()->has('category')) {
                     return;
@@ -61,6 +61,16 @@ class UpdateTruckApplianceRequest extends FormRequest
                 }
             },
         ];
+    }
+
+    /**
+     * The item being edited.
+     */
+    protected function appliance(): ?TruckAppliance
+    {
+        $appliance = $this->route('appliance');
+
+        return $appliance instanceof TruckAppliance ? $appliance : null;
     }
 
     /**

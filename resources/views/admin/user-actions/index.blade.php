@@ -11,9 +11,16 @@
         form-class="grid grid-cols-1 md:grid-cols-4 gap-4"
         actions-class="flex items-end gap-2"
     >
-        <x-admin.filter-field label="Search" for="search" class="md:col-span-2">
+        <x-admin.filter-field label="Search" for="search">
             <input type="text" id="search" name="search" value="{{ $search }}" placeholder="Search by user or action…"
                    class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </x-admin.filter-field>
+        <x-admin.filter-field label="Source" for="source">
+            <select id="source" name="source" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="" @selected($source === '')>All</option>
+                <option value="admin" @selected($source === 'admin')>Admin site</option>
+                <option value="api" @selected($source === 'api')>API</option>
+            </select>
         </x-admin.filter-field>
         <x-admin.filter-field label="Per page" for="per_page">
             <select id="per_page" name="per_page" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -44,6 +51,9 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                                 {{ $action->username ?: '—' }}
+                                @if($action->viaApi())
+                                    <x-admin.via-api-badge :token-name="$action->api_token_name" class="ml-1" />
+                                @endif
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
                                 {{ $action->action_type }}

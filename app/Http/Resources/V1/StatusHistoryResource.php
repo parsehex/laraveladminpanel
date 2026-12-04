@@ -24,6 +24,8 @@ class StatusHistoryResource extends ApiResource
             'notes' => $notes === 'N/A' ? null : $notes,
             'parts_ordered' => $this->parts_ordered,
             'changed_by' => $this->whenLoaded('user', fn () => $this->user?->name),
+            'via' => $this->viaApi() ? 'api' : 'admin_site',
+            'api_token_name' => $this->api_token_name,
             'changed_at' => $this->timestamp($this->created_at),
         ];
     }

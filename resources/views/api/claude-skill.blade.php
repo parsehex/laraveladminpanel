@@ -1,6 +1,6 @@
 ---
 name: admin-api
-description: Look up live data from our inventory admin site (trucks, appliance and furniture items, product models, categories, brands, statuses, locations, parts, sales) through its read-only API. Use whenever a task needs current data from the admin site, such as finding an item by unit label or serial, checking what is on a truck, checking which models, categories or serials already exist before building a truck import CSV, or totaling sales for a period.
+description: Look up and update live data in our inventory admin site (trucks, appliance and furniture items, product models, categories, brands, statuses, locations, parts, sales) through its API. Use whenever a task needs current data from the admin site, such as finding an item by unit label or serial, checking what is on a truck, checking which models, categories or serials already exist before building a truck import CSV, or totaling sales for a period. Also use when the user asks to change something there, such as moving items to a new status or location, marking items sold, fixing item details, adding items to a truck, or adding models.
 ---
 
 <!-- skill-version: {{ $skillVersion }} -->

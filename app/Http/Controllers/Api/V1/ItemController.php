@@ -3,12 +3,18 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\ItemType;
+use App\Http\Requests\Api\V1\StoreItemRequest;
+use App\Http\Requests\Api\V1\UpdateItemRequest;
 use App\Http\Resources\V1\ItemResource;
+use App\Models\Truck;
 use App\Models\TruckAppliance;
 use App\Support\ApplianceStatusFilter;
+use App\Support\TruckItems;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ItemController extends ApiController
@@ -66,16 +72,35 @@ class ItemController extends ApiController
      */
     public function show(TruckAppliance $item): ItemResource
     {
-        $item->load([
-            'truck:id,name',
-            'category:id,name,type',
-            'model:id,model_number',
-            'furnitureDetails',
-            'parts' => fn ($query) => $query->with('user:id,name')->orderBy('id'),
-            'statusHistories' => fn ($query) => $query->with('user:id,name')->latest('created_at')->latest('id'),
-        ]);
+        return ItemResource::detailed($item);
+    }
 
-        return new ItemResource($item);
+    /**
+     * Add an item to a truck, matching or creating its model the same way the truck page does.
+     */
+    public function store(StoreItemRequest $request, Truck $truck, TruckItems $items): JsonResponse
+    {
+        $item = DB::transaction(function () use ($request, $truck, $items) {
+            $item = $items->create($truck, $request->validated(), $request->user());
+
+            if ($request->filled('status')) {
+                $item->applyStatus($request->validated('status'), $request->user());
+            }
+
+            return $item;
+        });
+
+        return ItemResource::detailed($item)->response()->setStatusCode(201);
+    }
+
+    /**
+     * Edit an item's details. Only the fields sent change.
+     */
+    public function update(UpdateItemRequest $request, TruckAppliance $item, TruckItems $items): ItemResource
+    {
+        $items->update($item, $request->validated(), $request->user());
+
+        return ItemResource::detailed($item);
     }
 
     private function applyFilters(Builder $query, Request $request): void

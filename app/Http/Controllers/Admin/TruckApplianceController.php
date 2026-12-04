@@ -8,12 +8,10 @@ use App\Http\Requests\StoreTruckApplianceRequest;
 use App\Http\Requests\UpdateTruckApplianceRequest;
 use App\Imports\StagedCsvImport;
 use App\Imports\TruckApplianceCsvImport;
-use App\Models\Brand;
-use App\Models\Category;
-use App\Models\Model as ApplianceModel;
 use App\Models\Truck;
 use App\Models\TruckAppliance;
 use App\Models\UserAction;
+use App\Support\TruckItems;
 use App\Support\TruckPricing;
 use App\Support\TruckUnitLabels;
 use Illuminate\Http\RedirectResponse;
@@ -39,45 +37,21 @@ class TruckApplianceController extends Controller
         $this->middleware('permission:appliance.move-units')->only('moveSelected');
     }
 
-    public function store(StoreTruckApplianceRequest $request, Truck $truck)
+    public function store(StoreTruckApplianceRequest $request, Truck $truck, TruckItems $items)
     {
-        $data = $this->legacyPayload($request, $truck);
+        abort_unless((int) $request->validated('truck_id') === $truck->id, 403);
 
-        $this->syncBrand($data['brand'] ?? null, $request->user()->id);
-
-        $appliance = $truck->appliances()->create([
-            ...$data,
-            'unit_label' => TruckUnitLabels::nextLabels($truck, 1)[0],
-            'quantity' => 1,
-            'price' => 0,
-            'photos' => [],
-            'created_by' => $request->user()->id,
-            'updated_by' => $request->user()->id,
-        ]);
-
-        $appliance->syncFurnitureDetails();
-        TruckPricing::recalculate($truck);
-
-        UserAction::log('create_appliance', $appliance->id, $data);
+        $items->create($truck, $request->validated(), $request->user());
 
         return redirect()->route('admin.trucks.show', $truck)->with('success', __('Appliance added successfully.'));
     }
 
-    public function update(UpdateTruckApplianceRequest $request, Truck $truck, TruckAppliance $appliance)
+    public function update(UpdateTruckApplianceRequest $request, Truck $truck, TruckAppliance $appliance, TruckItems $items)
     {
         abort_unless($appliance->truck_id === $truck->id, 404);
+        abort_unless((int) $request->validated('truck_id') === $truck->id, 403);
 
-        $data = $this->legacyPayload($request, $truck);
-        $data['price'] = 0;
-        $data['updated_by'] = $request->user()->id;
-
-        $this->syncBrand($data['brand'] ?? null, $request->user()->id);
-
-        $appliance->update($data);
-        $appliance->syncFurnitureDetails();
-        TruckPricing::recalculate($truck);
-
-        UserAction::log('update_appliance', $appliance->id, $data);
+        $items->update($appliance, $request->validated(), $request->user());
 
         return redirect()->route('admin.trucks.show', $truck)->with('success', __('Appliance updated successfully.'));
     }
@@ -333,156 +307,6 @@ class TruckApplianceController extends Controller
     private function stagedCsvImport(): StagedCsvImport
     {
         return new StagedCsvImport('appliance_csv_import');
-    }
-
-    private function syncBrand(?string $brand, int $userId): void
-    {
-        $brand = trim((string) $brand);
-
-        if ($brand === '') {
-            return;
-        }
-
-        Brand::firstOrCreate(
-            ['name' => $brand],
-            [
-                'status' => 1,
-                'created_by' => $userId,
-                'updated_by' => $userId,
-            ]
-        );
-    }
-
-    private function legacyPayload(Request $request, Truck $truck): array
-    {
-        $data = $request->validated();
-        abort_unless((int) $data['truck_id'] === $truck->id, 403);
-
-        $categoryName = trim((string) $data['category']);
-        $modelNumber = $this->normalizeIdentifier((string) ($data['model_number'] ?? ''));
-        $brand = trim((string) $data['brand']);
-        $productName = trim((string) ($data['product_name'] ?? ''));
-        $msrp = (float) ($data['msrp'] ?? 0);
-
-        $category = Category::query()->where('name', $categoryName)->first();
-
-        if (! $category) {
-            abort_unless($request->user()?->can('category.create'), 403);
-
-            $category = Category::create([
-                'name' => $categoryName,
-                'type' => ItemType::tryFrom((string) ($data['item_type'] ?? '')) ?? ItemType::Appliance,
-                'status' => 1,
-                'created_by' => $request->user()->id,
-                'updated_by' => $request->user()->id,
-            ]);
-        }
-
-        $isFurniture = $category->isFurniture();
-        $model = match (true) {
-            ! $isFurniture => $this->resolveModel($modelNumber, $msrp, $productName, $brand, $category->id, $request->user()->id),
-            $modelNumber === '' => null,
-            default => $this->resolveFurnitureModel($modelNumber, $msrp, $productName, $brand, $category->id, $request->user()->id, $request->route('appliance')),
-        };
-
-        $fuelType = ! $isFurniture && in_array($categoryName, ['Ranges', 'Dryers'], true)
-            ? trim((string) ($data['fuel_type'] ?? 'N/A'))
-            : 'N/A';
-
-        $serialNumber = trim((string) ($data['serial_number'] ?? ''));
-
-        return [
-            'truck_id' => $truck->id,
-            'category_id' => $category->id,
-            'subcategory' => trim((string) ($data['subcategory'] ?? '')) ?: null,
-            'model_id' => $model?->id,
-            'serial_number' => $serialNumber === '' ? null : $this->normalizeIdentifier($serialNumber),
-            'brand' => $brand,
-            'product_name' => $productName ?: null,
-            'msrp' => $msrp,
-            'receiving_condition' => $data['receiving_condition'],
-            'fuel_type' => $fuelType ?: 'N/A',
-            'original_order_number' => trim((string) ($data['original_order_number'] ?? '')) ?: null,
-            'return_reason' => trim((string) ($data['return_reason'] ?? '')) ?: null,
-            'return_problems' => trim((string) ($data['return_problems'] ?? '')) ?: null,
-        ];
-    }
-
-    /**
-     * Furniture keeps its current model when the number is unchanged, so editing the MSRP doesn't split it
-     * from its group. Otherwise it reuses a furniture model with that number (same MSRP first), or creates one.
-     */
-    private function resolveFurnitureModel(string $modelNumber, float $msrp, ?string $productName, ?string $brand, int $categoryId, int $userId, mixed $appliance): ApplianceModel
-    {
-        if ($appliance instanceof TruckAppliance && $appliance->model?->model_number === $modelNumber) {
-            return $appliance->model;
-        }
-
-        $furnitureModels = ApplianceModel::query()
-            ->where('model_number', $modelNumber)
-            ->whereHas('category', fn ($category) => $category->where('type', ItemType::Furniture))
-            ->orderBy('id')
-            ->get();
-
-        $match = $furnitureModels->first(fn (ApplianceModel $model) => abs((float) $model->msrp - $msrp) < 0.005)
-            ?? $furnitureModels->first();
-
-        return $match ?? $this->resolveModel($modelNumber, $msrp, $productName, $brand, $categoryId, $userId);
-    }
-
-    private function resolveModel(string $modelNumber, float $msrp, ?string $productName, ?string $brand, ?int $categoryId, int $userId): ApplianceModel
-    {
-        $model = ApplianceModel::query()
-            ->where('model_number', $modelNumber)
-            ->get()
-            ->first(fn (ApplianceModel $model) => abs((float) $model->msrp - $msrp) < 0.005);
-
-        if ($model) {
-            $updates = ['updated_by' => $userId];
-
-            if (! $model->product_name && $productName) {
-                $updates['product_name'] = $productName;
-            }
-
-            if (! $model->brand && $brand) {
-                $updates['brand'] = $brand;
-            }
-
-            if (! $model->category_id && $categoryId) {
-                $updates['category_id'] = $categoryId;
-            }
-
-            if (count($updates) > 1) {
-                $model->update($updates);
-            }
-
-            return $model;
-        }
-
-        $model = ApplianceModel::query()->create([
-            'model_number' => $modelNumber,
-            'product_name' => $productName ?: null,
-            'brand' => $brand ?: null,
-            'category_id' => $categoryId,
-            'msrp' => number_format($msrp, 2, '.', ''),
-            'status' => 1,
-            'created_by' => $userId,
-            'updated_by' => $userId,
-        ]);
-
-        UserAction::log('add_model', null, [
-            'model_id' => $model->id,
-            'model_number' => $modelNumber,
-            'category_id' => $categoryId,
-            'from_truck' => true,
-        ]);
-
-        return $model;
-    }
-
-    private function normalizeIdentifier(string $value): string
-    {
-        return strtoupper(preg_replace('/[^A-Z0-9-]/', '', strtoupper(trim($value))) ?? '');
     }
 
     /**

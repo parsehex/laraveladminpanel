@@ -186,6 +186,24 @@ class TruckAppliance extends EloquentModel
         }
     }
 
+    /**
+     * Set the item's free-text floor location, logging the change.
+     */
+    public function applyLocation(?string $location, User $user): void
+    {
+        $previous = $this->location;
+
+        $this->update([
+            'location' => $location,
+            'updated_by' => $user->id,
+        ]);
+
+        UserAction::log('update_location', $this->id, [
+            'from' => $previous,
+            'to' => $location,
+        ], $user);
+    }
+
     public function markAssembled(User $user): void
     {
         $this->furnitureDetails()->updateOrCreate([], [

@@ -41,8 +41,8 @@
         <div class="space-y-6 p-6">
             <div class="space-y-2 text-sm text-gray-600">
                 <p>
-                    An API token lets Claude Code look up trucks, inventory, models, parts and sales as you.
-                    It can see exactly what your account can see here, and it can't change anything.
+                    An API token lets Claude Code look up trucks, inventory, models, parts and sales as you, and, if you allow it, make changes.
+                    It can only see and do what your account can here, and changes it makes are marked “via API” in activity and item history.
                 </p>
                 <p>
                     <span class="font-semibold text-gray-800">To connect Claude Code:</span>
@@ -83,20 +83,31 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('admin.profile.api-tokens.store') }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <form method="POST" action="{{ route('admin.profile.api-tokens.store') }}" class="space-y-3">
                 @csrf
-                <div class="min-w-0 flex-1">
-                    <label for="token-name" class="mb-1 block text-sm font-medium text-gray-700">New token name</label>
-                    <input id="token-name" type="text" name="token_name" value="{{ old('token_name') }}" required maxlength="100"
-                           placeholder="e.g. Claude Code on my laptop"
-                           class="w-full rounded-md border border-gray-300 px-3 py-2">
-                    @error('token_name')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                    @enderror
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div class="min-w-0 flex-1">
+                        <label for="token-name" class="mb-1 block text-sm font-medium text-gray-700">New token name</label>
+                        <input id="token-name" type="text" name="token_name" value="{{ old('token_name') }}" required maxlength="100"
+                               placeholder="e.g. Claude Code on my laptop"
+                               class="w-full rounded-md border border-gray-300 px-3 py-2">
+                        @error('token_name')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <button type="submit" class="inline-flex h-[42px] items-center justify-center rounded-md bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">
+                        <i class="fas fa-plus mr-2"></i>Create token
+                    </button>
                 </div>
-                <button type="submit" class="inline-flex h-[42px] items-center justify-center rounded-md bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">
-                    <i class="fas fa-plus mr-2"></i>Create token
-                </button>
+                <label class="flex items-start gap-2 text-sm text-gray-700">
+                    <input type="hidden" name="allow_changes" value="0">
+                    <input type="checkbox" name="allow_changes" value="1" class="mt-0.5 rounded border-gray-300"
+                           @checked(old('allow_changes', '1') === '1')>
+                    <span>
+                        <span class="font-medium">Allow changes</span>
+                        <span class="text-gray-500">— let this token update items, statuses, locations and sales, and add items and models. Leave unticked for look-ups only.</span>
+                    </span>
+                </label>
             </form>
 
             <div class="overflow-x-auto rounded-md border border-gray-200">
@@ -104,6 +115,7 @@
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Access</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Last used</th>
                             <th class="px-4 py-3"></th>
@@ -113,6 +125,13 @@
                         @forelse ($apiTokens as $apiToken)
                             <tr>
                                 <td class="px-4 py-3 font-medium text-gray-900">{{ $apiToken->name }}</td>
+                                <td class="px-4 py-3 text-sm text-gray-700">
+                                    @if ($apiToken->can(\App\Http\Controllers\Admin\ApiTokenController::WRITE))
+                                        <span class="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Look up &amp; change</span>
+                                    @else
+                                        <span class="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">Look up only</span>
+                                    @endif
+                                </td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $apiToken->created_at?->format('M j, Y') }}</td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $apiToken->last_used_at?->diffForHumans() ?? 'Never' }}</td>
                                 <td class="px-4 py-3 text-right">
@@ -128,7 +147,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="px-4 py-6 text-center text-sm text-gray-500">No API tokens yet.</td>
+                                <td colspan="5" class="px-4 py-6 text-center text-sm text-gray-500">No API tokens yet.</td>
                             </tr>
                         @endforelse
                     </tbody>

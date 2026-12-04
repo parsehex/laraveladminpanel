@@ -2,12 +2,15 @@
 
 namespace App\Exceptions;
 
+use App\Http\Controllers\Admin\ApiTokenController;
 use App\Models\Model as CatalogModel;
 use App\Models\TruckAppliance;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\Exceptions\MissingAbilityException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
@@ -32,6 +35,16 @@ class Handler extends ExceptionHandler
         $this->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson()
         );
+
+        $this->renderable(function (AccessDeniedHttpException $e, Request $request) {
+            $missing = $e->getPrevious();
+
+            if ($request->is('api/*') && $missing instanceof MissingAbilityException && in_array(ApiTokenController::WRITE, $missing->abilities(), true)) {
+                return response()->json([
+                    'message' => __('This API token can only look things up. To make changes, create a token with “Allow changes” ticked on your Profile page.'),
+                ], 403);
+            }
+        });
 
         $this->renderable(function (AuthorizationException $e, Request $request) {
             if ($request->routeIs('admin.*')) {

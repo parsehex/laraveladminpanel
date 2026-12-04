@@ -66,6 +66,22 @@ class ApiTokenControllerTest extends TestCase
             ->assertDontSee('ADMIN_API_TOKEN');
     }
 
+    public function test_allow_changes_decides_whether_a_token_can_write(): void
+    {
+        $user = $this->staffUser();
+
+        $this->actingAs($user)->post(route('admin.profile.api-tokens.store'), ['token_name' => 'Look up', 'allow_changes' => '0']);
+        $this->actingAs($user)->post(route('admin.profile.api-tokens.store'), ['token_name' => 'Changes', 'allow_changes' => '1']);
+
+        $this->assertSame(['read'], $user->tokens()->where('name', 'Look up')->sole()->abilities);
+        $this->assertSame(['read', 'write'], $user->tokens()->where('name', 'Changes')->sole()->abilities);
+
+        $this->actingAs($user)->get(route('admin.profile.edit'))
+            ->assertOk()
+            ->assertSee('Look up only')
+            ->assertSee('Look up &amp; change', false);
+    }
+
     public function test_a_token_name_is_required(): void
     {
         $user = $this->staffUser();

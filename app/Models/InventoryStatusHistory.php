@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ActionSource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -13,7 +14,19 @@ class InventoryStatusHistory extends Model
         'notes',
         'parts_ordered',
         'user_id',
+        'source',
+        'api_token_name',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(fn (InventoryStatusHistory $history) => ActionSource::stamp($history));
+    }
+
+    public function viaApi(): bool
+    {
+        return $this->source === ActionSource::API;
+    }
 
     protected function casts(): array
     {

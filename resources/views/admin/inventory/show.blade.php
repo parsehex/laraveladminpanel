@@ -333,7 +333,12 @@ $inventoryListRoute = $isFurniture ? 'admin.inventory.furniture' : 'admin.invent
                                 @endif
                             </td>
                             <td>{{ $history->displayNotes() }}</td>
-                            <td>{{ $history->user?->name ?? '-' }}</td>
+                            <td>
+                                {{ $history->user?->name ?? '-' }}
+                                @if($history->viaApi())
+                                <x-admin.via-api-badge :token-name="$history->api_token_name" class="ml-1" />
+                                @endif
+                            </td>
                             <td>{{ $history->parts_ordered ? 'Yes' : 'No' }}</td>
                         </tr>
                         @empty

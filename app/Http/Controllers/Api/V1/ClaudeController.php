@@ -13,7 +13,7 @@ class ClaudeController extends ApiController
      * Bump when resources/views/api/claude-skill.blade.php changes, so the guide tells Claude
      * to re-download outdated installed copies. Guide-only changes don't need a bump.
      */
-    public const SKILL_VERSION = 1;
+    public const SKILL_VERSION = 2;
 
     /**
      * The full, current usage guide. Edited freely; every Claude Code session fetches it fresh.

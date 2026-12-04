@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\ItemType;
+use App\Http\Requests\StoreModelRequest;
 use App\Http\Resources\V1\CatalogModelResource;
 use App\Models\Model as CatalogModel;
+use App\Support\CatalogModels;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Validation\Rule;
@@ -76,5 +79,17 @@ class CatalogModelController extends ApiController
         ])->loadCount('parts');
 
         return new CatalogModelResource($model);
+    }
+
+    /**
+     * Add a model to the catalog. A model number can exist more than once only with different MSRPs.
+     */
+    public function store(StoreModelRequest $request, CatalogModels $catalogModels): JsonResponse
+    {
+        $model = $catalogModels->create($request->safe()->except(['item_type']), $request->user());
+
+        return (new CatalogModelResource($model->load('category:id,name,type')->loadCount('parts')))
+            ->response()
+            ->setStatusCode(201);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\UserAction;
+use App\Support\ActionSource;
 use Illuminate\Http\Request;
 
 class UserActionController extends Controller
@@ -34,11 +35,20 @@ class UserActionController extends Controller
             });
         }
 
+        $source = in_array($request->get('source'), ['admin', 'api'], true) ? $request->get('source') : '';
+
+        if ($source === 'api') {
+            $query->where('source', ActionSource::API);
+        } elseif ($source === 'admin') {
+            $query->whereNull('source');
+        }
+
         $actions = $query->paginate($perPage)->withQueryString();
 
         return view('admin.user-actions.index', [
             'actions' => $actions,
             'search' => $search,
+            'source' => $source,
             'perPage' => $perPage,
         ]);
     }

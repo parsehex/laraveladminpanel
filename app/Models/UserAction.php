@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ActionSource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +20,19 @@ class UserAction extends Model
         'item_id',
         'extra',
         'created_at',
+        'source',
+        'api_token_name',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(fn (UserAction $action) => ActionSource::stamp($action));
+    }
+
+    public function viaApi(): bool
+    {
+        return $this->source === ActionSource::API;
+    }
 
     protected function casts(): array
     {

@@ -6,11 +6,11 @@ use App\Enums\ItemType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreModelRequest;
 use App\Http\Requests\UpdateModelRequest;
-use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Model;
 use App\Models\Part;
 use App\Models\UserAction;
+use App\Support\CatalogModels;
 use App\Support\PageSize;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -176,23 +176,9 @@ class ModelController extends Controller
         }
     }
 
-    public function store(StoreModelRequest $request)
+    public function store(StoreModelRequest $request, CatalogModels $catalogModels)
     {
-        $data = $request->safe()->except(['item_type']);
-        $data['msrp'] = number_format((float) ($data['msrp'] ?? 0), 2, '.', '');
-        $data['status'] = 1;
-        $data['created_by'] = $request->user()->id;
-        $data['updated_by'] = $request->user()->id;
-
-        $this->syncBrand($data['brand'] ?? null, $request->user()->id);
-
-        $model = Model::create($data);
-
-        UserAction::log('add_model', null, [
-            'model_id' => $model->id,
-            'model_number' => $model->model_number,
-            'category' => $model->category_id,
-        ]);
+        $catalogModels->create($request->safe()->except(['item_type']), $request->user());
 
         return redirect()->route('admin.models.index')->with('success', __('Model created successfully.'));
     }
@@ -391,13 +377,13 @@ class ModelController extends Controller
         ]);
     }
 
-    public function update(UpdateModelRequest $request, Model $model)
+    public function update(UpdateModelRequest $request, Model $model, CatalogModels $catalogModels)
     {
         $data = $request->safe()->except(['item_type']);
         $data['msrp'] = number_format((float) ($data['msrp'] ?? 0), 2, '.', '');
         $data['updated_by'] = $request->user()->id;
 
-        $this->syncBrand($data['brand'] ?? null, $request->user()->id);
+        $catalogModels->syncBrand($data['brand'] ?? null, $request->user());
 
         $model->update($data);
 
@@ -482,24 +468,6 @@ class ModelController extends Controller
         $sanitized = preg_replace('/[^a-zA-Z0-9_-]/', '', $sanitized) ?? '';
 
         return $sanitized !== '' ? $sanitized : 'diagram';
-    }
-
-    private function syncBrand(?string $brand, int $userId): void
-    {
-        $brand = trim((string) $brand);
-
-        if ($brand === '') {
-            return;
-        }
-
-        Brand::firstOrCreate(
-            ['name' => $brand],
-            [
-                'status' => 1,
-                'created_by' => $userId,
-                'updated_by' => $userId,
-            ]
-        );
     }
 
     private function normalizeIdentifier(string $value): string

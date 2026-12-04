@@ -13,6 +13,23 @@ use Illuminate\Http\Request;
 class ItemResource extends ApiResource
 {
     /**
+     * An item with everything the detail endpoint shows: parts, status history and furniture details.
+     */
+    public static function detailed(TruckAppliance $item): self
+    {
+        $item->refresh()->load([
+            'truck:id,name',
+            'category:id,name,type',
+            'model:id,model_number',
+            'furnitureDetails',
+            'parts' => fn ($query) => $query->with('user:id,name')->orderBy('id'),
+            'statusHistories' => fn ($query) => $query->with('user:id,name')->latest('created_at')->latest('id'),
+        ]);
+
+        return new self($item);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array

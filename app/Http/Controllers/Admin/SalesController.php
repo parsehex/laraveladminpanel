@@ -5,10 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\ItemType;
 use App\Http\Controllers\Controller;
 use App\Models\CustomSale;
-use App\Models\InventoryStatus;
 use App\Models\TruckAppliance;
-use App\Models\UserAction;
 use App\Support\DataTable;
+use App\Support\ItemSales;
 use App\Support\PageSize;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -237,7 +236,7 @@ class SalesController extends Controller
         );
     }
 
-    public function markSold(Request $request)
+    public function markSold(Request $request, ItemSales $sales)
     {
         abort_unless($request->user()?->can('sales.create'), 403);
 
@@ -251,14 +250,12 @@ class SalesController extends Controller
         ]);
 
         if ($data['sale_type'] === 'custom') {
-            CustomSale::create([
-                'model_number' => strtoupper(preg_replace('/[^A-Z0-9-]/', '', $data['model_number'] ?? '')),
-                'serial_number' => strtoupper(preg_replace('/[^A-Z0-9-]/', '', $data['serial_number'])),
+            $sales->recordCustomSale([
+                'model_number' => $data['model_number'] ?? '',
+                'serial_number' => $data['serial_number'],
                 'sold_price' => $data['sold_price'],
                 'estimated_price' => $data['estimated_price'],
-                'sold_by' => $request->user()->name,
-                'created_by' => $request->user()->id,
-            ]);
+            ], $request->user());
 
             return back()->with('success', __('Custom sale saved successfully.'));
         }
@@ -300,27 +297,7 @@ class SalesController extends Controller
             return back()->with('warning', __('Item already sold.'));
         }
 
-        DB::transaction(function () use ($appliance, $data, $request) {
-            $appliance->update([
-                'status' => 'Sold',
-                'location' => null,
-                'sold_price' => $data['sold_price'],
-                'sold_by' => $request->user()->name,
-                'sold_at' => now(),
-                'updated_by' => $request->user()->id,
-            ]);
-
-            $appliance->statusHistories()->create([
-                'status' => 'Sold',
-                'notes' => 'Marked sold from Sales Tracking.',
-                'parts_ordered' => false,
-                'user_id' => $request->user()->id,
-            ]);
-        });
-
-        UserAction::log('mark_sold', $appliance->id, [
-            'price' => $data['sold_price'],
-        ]);
+        $sales->markSold($appliance, $data['sold_price'], $request->user(), 'Marked sold from Sales Tracking.');
 
         $cost = $appliance->salesCost();
 
@@ -346,7 +323,7 @@ class SalesController extends Controller
         ];
     }
 
-    public function updateSoldPrice(Request $request, TruckAppliance $appliance)
+    public function updateSoldPrice(Request $request, TruckAppliance $appliance, ItemSales $sales)
     {
         abort_unless($request->user()?->can('sales.edit'), 403);
         abort_unless($appliance->status === 'Sold', 404);
@@ -357,28 +334,7 @@ class SalesController extends Controller
             'sold_at' => ['nullable', 'date'],
         ]);
 
-        $update = [
-            'status' => 'Sold',
-            'sold_price' => $data['sold_price'],
-            'sold_by' => $data['sold_by'],
-            'updated_by' => $request->user()->id,
-        ];
-
-        if (! empty($data['sold_at'])) {
-            $update['sold_at'] = $data['sold_at'];
-        }
-
-        if (blank($appliance->location)) {
-            $update['location'] = InventoryStatus::autoLocationFor('Sold');
-        }
-
-        $appliance->update($update);
-
-        UserAction::log('update_sold_price', $appliance->id, [
-            'new_price' => $data['sold_price'],
-            'new_sold_by' => $data['sold_by'],
-            'new_sold_at' => $data['sold_at'] ?? null,
-        ]);
+        $sales->updateSoldDetails($appliance, $data, $request->user());
 
         return back()->with('success', __('Sold details updated successfully.'));
     }
