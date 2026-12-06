@@ -187,11 +187,32 @@
     @endcanAccess
 
     @canAccess('appliance.create')
-    <div id="add-appliance" class="order-1 bg-white rounded-lg shadow overflow-hidden">
-        <div class="bg-blue-600 px-6 py-4">
+    <script>
+        {{-- Open the panel before it's drawn so restoring it doesn't push the page down. --}}
+        try {
+            if (@js($errors->any() && old('_form') === 'create-appliance') || localStorage.getItem('truckAddApplianceOpen') === '1') {
+                document.documentElement.classList.add('truck-add-appliance-open');
+            }
+        } catch (e) {}
+    </script>
+    <div id="add-appliance" class="order-1 bg-white rounded-lg shadow overflow-hidden"
+         x-data="{
+             open: document.documentElement.classList.contains('truck-add-appliance-open'),
+             toggle() {
+                 this.open = ! this.open;
+                 document.documentElement.classList.toggle('truck-add-appliance-open', this.open);
+                 try { localStorage.setItem('truckAddApplianceOpen', this.open ? '1' : '0'); } catch (e) {}
+             },
+         }">
+        <button type="button"
+                class="flex w-full items-center gap-3 bg-blue-600 px-6 py-4 text-left hover:bg-blue-700"
+                @click="toggle()"
+                :aria-expanded="open.toString()"
+                aria-controls="add-appliance-form">
+            <i class="add-appliance-chevron fas fa-chevron-right w-4 text-white transition-transform"></i>
             <h2 class="text-xl font-semibold text-white">Add New Appliance to Truck</h2>
-        </div>
-        <form method="POST" action="{{ route('admin.trucks.appliances.store', $truck) }}" class="p-6 space-y-6">
+        </button>
+        <form id="add-appliance-form" method="POST" action="{{ route('admin.trucks.appliances.store', $truck) }}" class="p-6 space-y-6">
             @csrf
             <input type="hidden" name="_form" value="create-appliance">
             @include('admin.trucks.partials.appliance-form', [
@@ -474,6 +495,12 @@
 @push('styles')
 <link rel="stylesheet" href="{{ asset('vendor/sweetalert2-11.26.25/sweetalert2.min.css') }}">
 <style>
+    html:not(.truck-add-appliance-open) #add-appliance-form {
+        display: none;
+    }
+    html.truck-add-appliance-open .add-appliance-chevron {
+        transform: rotate(90deg);
+    }
     .truck-check-cell {
         height: 1px;
         width: 1%;
