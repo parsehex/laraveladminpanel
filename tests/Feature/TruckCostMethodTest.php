@@ -134,6 +134,35 @@ class TruckCostMethodTest extends TestCase
         $response->assertDontSee('Apply to ALL Trucks');
     }
 
+    public function test_cost_method_panel_starts_collapsed_with_the_method_in_its_header(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $truck = $this->createTruck($admin, ['cost_of_truck' => 1000]);
+        $this->createItem($truck, $admin, ['msrp' => 1000, 'price' => 250]);
+        $this->createItem($truck, $admin, ['msrp' => 3000, 'price' => 750]);
+
+        $response = $this->actingAs($admin)->get(route('admin.trucks.show', $truck));
+
+        $response->assertSee('<span class="text-sm font-medium text-yellow-50">Spread truck cost · 25.00% of MSRP</span>', false);
+        $response->assertSee('open: false', false);
+        $response->assertSee('x-show="open" style="display: none;"', false);
+        $response->assertDontSee('>Out of date</span>', false);
+    }
+
+    public function test_cost_method_panel_opens_after_a_rejected_apply(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $truck = $this->createTruck($admin, ['cost_of_truck' => 1000]);
+
+        $response = $this->actingAs($admin)
+            ->from(route('admin.trucks.show', $truck))
+            ->followingRedirects()
+            ->post(route('admin.trucks.cost-method', $truck), ['cost_method' => 'fixed_percent']);
+
+        $response->assertSee('open: true', false);
+        $response->assertSee('Enter the percentage of MSRP each item cost.');
+    }
+
     public function test_truck_page_shows_an_even_split_when_no_item_has_an_msrp(): void
     {
         $admin = $this->userWithRole('admin');
@@ -157,7 +186,7 @@ class TruckCostMethodTest extends TestCase
 
         $response = $this->actingAs($admin)->get(route('admin.trucks.show', $truck));
 
-        $response->assertSee('Fixed 12.50% of MSRP');
+        $response->assertSee('<span class="text-sm font-medium text-yellow-50">Fixed 12.50% of MSRP</span>', false);
         $response->assertSee('For comparison, spreading the cost of truck works out to 25.00% of MSRP.');
         $response->assertSee('Our Cost currently totals $500.00.');
         $response->assertDontSee('out of date');
@@ -172,6 +201,7 @@ class TruckCostMethodTest extends TestCase
 
         $response = $this->actingAs($admin)->get(route('admin.trucks.show', $truck));
 
+        $response->assertSee('>Out of date</span>', false);
         $response->assertSee('Our Cost currently totals $0.00.');
         $response->assertSee('out of date: the saved method (Spread truck cost) gives $1,000.00. Press Apply to re-price.');
     }

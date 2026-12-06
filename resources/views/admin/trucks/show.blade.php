@@ -100,18 +100,35 @@
         $selectedCostMethod = old('cost_method', $truck->cost_method->value);
         $costOfTruck = '$'.number_format((float) $truck->cost_of_truck, 2);
         $itemCountLabel = $costSummary['item_count'].' '.($costSummary['item_count'] === 1 ? 'item' : 'items');
+        $costMethodHasErrors = $errors->hasAny(['cost_method', 'cost_percent']);
+        $costMethodHeader = match (true) {
+            $truck->cost_method === \App\Enums\TruckCostMethod::FixedPercent => 'Fixed '.number_format((float) $truck->cost_percent, 2).'% of MSRP',
+            $costSummary['spread_percent'] !== null => 'Spread truck cost · '.number_format($costSummary['spread_percent'], 2).'% of MSRP',
+            default => 'Spread truck cost',
+        };
     @endphp
     <div class="order-1 bg-white rounded-lg shadow overflow-hidden"
          x-data="{
+             open: @js($costMethodHasErrors),
              method: @js($selectedCostMethod),
              percent: @js((string) old('cost_percent', $truck->cost_percent ?? '')),
              totalMsrp: @js($costSummary['total_msrp']),
              money(value) { return value.toLocaleString('en-US', { style: 'currency', currency: 'USD' }); },
          }">
-        <div class="bg-yellow-500 px-6 py-4">
+        <button type="button"
+                class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 bg-yellow-500 px-6 py-4 text-left hover:bg-yellow-600"
+                @click="open = ! open"
+                :aria-expanded="open.toString()"
+                aria-controls="cost-method-panel">
+            <i class="fas fa-chevron-right w-4 text-white transition-transform" :class="open && 'rotate-90'"></i>
             <h2 class="text-xl font-semibold text-white">Cost Method</h2>
-        </div>
-        <form method="POST" action="{{ route('admin.trucks.cost-method', $truck) }}" class="p-5 flex flex-col gap-3">
+            <span class="text-sm font-medium text-yellow-50">{{ $costMethodHeader }}</span>
+            @unless($costSummary['is_current'])
+                <span class="inline-flex rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-amber-700">Out of date</span>
+            @endunless
+        </button>
+        <form id="cost-method-panel" method="POST" action="{{ route('admin.trucks.cost-method', $truck) }}" class="p-5 flex flex-col gap-3"
+              x-show="open" @style(['display: none' => ! $costMethodHasErrors])>
             @csrf
             <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 @foreach(\App\Enums\TruckCostMethod::cases() as $costMethod)
