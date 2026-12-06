@@ -396,7 +396,7 @@ class TruckController extends Controller
 
         return view('admin.trucks.show', [
             'truck' => $truck,
-            'costPercentOfMsrp' => TruckPricing::percentOfMsrp($truck, (float) $allAppliances->sum('msrp')),
+            'costSummary' => TruckPricing::summary($truck, $allAppliances),
             'categories' => $categories,
             'models' => $models,
             'appliances' => $appliances,

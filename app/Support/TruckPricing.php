@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Enums\TruckCostMethod;
 use App\Models\Truck;
+use App\Models\TruckAppliance;
+use Illuminate\Support\Collection;
 
 /**
  * Sets Our Cost (truck_appliances.price) on every item on a truck from the truck's Cost Method.
@@ -16,52 +18,53 @@ class TruckPricing
     public static function recalculate(Truck $truck): void
     {
         $items = $truck->appliances()->get(['id', 'msrp']);
+        $prices = self::prices($truck, $items);
 
-        if ($truck->cost_method === TruckCostMethod::FixedPercent) {
-            $rate = (float) $truck->cost_percent / 100;
-
-            foreach ($items as $item) {
-                $item->update(['price' => $rate * (float) $item->msrp]);
-            }
-
-            return;
-        }
-
-        $totalMsrp = (float) $items->sum('msrp');
-
-        if ($totalMsrp > 0) {
-            $percentage = (float) $truck->cost_of_truck / $totalMsrp;
-
-            foreach ($items as $item) {
-                $item->update(['price' => $percentage * (float) $item->msrp]);
-            }
-
-            return;
-        }
-
-        $count = $items->count();
-        if ($count > 0) {
-            $price = (float) $truck->cost_of_truck / $count;
-            foreach ($items as $item) {
-                $item->update(['price' => $price]);
-            }
+        foreach ($items as $item) {
+            $item->update(['price' => $prices[$item->id]]);
         }
     }
 
     /**
-     * The percentage of MSRP that Our Cost works out to on this truck, or null when spreading
-     * over items that have no MSRP.
+     * What the truck's Cost Method works out to, for the truck page.
+     *
+     * `is_current` is false when any item's stored Our Cost differs from what recalculate() would set.
+     *
+     * @param  Collection<int, TruckAppliance>  $items  every item on the truck, with msrp and price
+     * @return array{item_count: int, total_msrp: float, total_our_cost: float, spread_percent: ?float, expected_total: float, is_current: bool}
      */
-    public static function percentOfMsrp(Truck $truck, float $totalMsrp): ?float
+    public static function summary(Truck $truck, Collection $items): array
     {
-        if ($truck->cost_method === TruckCostMethod::FixedPercent) {
-            return (float) $truck->cost_percent;
-        }
+        $totalMsrp = (float) $items->sum('msrp');
+        $expected = array_map(fn (float $price): float => round($price, 2), self::prices($truck, $items));
 
-        if ($totalMsrp <= 0) {
-            return null;
-        }
+        return [
+            'item_count' => $items->count(),
+            'total_msrp' => $totalMsrp,
+            'total_our_cost' => (float) $items->sum('price'),
+            'spread_percent' => $totalMsrp > 0 ? (float) $truck->cost_of_truck / $totalMsrp * 100 : null,
+            'expected_total' => array_sum($expected),
+            'is_current' => $items->every(fn (TruckAppliance $item): bool => abs($expected[$item->id] - (float) $item->price) <= 0.01),
+        ];
+    }
 
-        return (float) $truck->cost_of_truck / $totalMsrp * 100;
+    /**
+     * Our Cost for each item under the truck's Cost Method: a fixed percentage of MSRP, or the
+     * Cost of Truck split by MSRP share (evenly when no item has an MSRP).
+     *
+     * @param  Collection<int, TruckAppliance>  $items
+     * @return array<int, float> item id => Our Cost
+     */
+    private static function prices(Truck $truck, Collection $items): array
+    {
+        $totalMsrp = (float) $items->sum('msrp');
+
+        $priceFor = match (true) {
+            $truck->cost_method === TruckCostMethod::FixedPercent => fn (TruckAppliance $item): float => (float) $truck->cost_percent / 100 * (float) $item->msrp,
+            $totalMsrp > 0 => fn (TruckAppliance $item): float => (float) $truck->cost_of_truck / $totalMsrp * (float) $item->msrp,
+            default => fn (): float => (float) $truck->cost_of_truck / $items->count(),
+        };
+
+        return $items->mapWithKeys(fn (TruckAppliance $item): array => [$item->id => $priceFor($item)])->all();
     }
 }

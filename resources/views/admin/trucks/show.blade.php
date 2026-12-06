@@ -41,8 +41,8 @@
                 <dd class="mt-1 text-sm text-gray-900">
                     @if($truck->cost_method === \App\Enums\TruckCostMethod::FixedPercent)
                         Fixed {{ number_format((float) $truck->cost_percent, 2) }}% of MSRP
-                    @elseif($costPercentOfMsrp !== null)
-                        Spread truck cost by MSRP ({{ number_format($costPercentOfMsrp, 2) }}% of MSRP)
+                    @elseif($costSummary['spread_percent'] !== null)
+                        Spread truck cost by MSRP ({{ number_format($costSummary['spread_percent'], 2) }}% of MSRP)
                     @else
                         Spread truck cost by MSRP
                     @endif
@@ -98,8 +98,16 @@
     @canAccess('appliance.edit')
     @php
         $selectedCostMethod = old('cost_method', $truck->cost_method->value);
+        $costOfTruck = '$'.number_format((float) $truck->cost_of_truck, 2);
+        $itemCountLabel = $costSummary['item_count'].' '.($costSummary['item_count'] === 1 ? 'item' : 'items');
     @endphp
-    <div class="order-1 bg-white rounded-lg shadow overflow-hidden" x-data="{ method: @js($selectedCostMethod) }">
+    <div class="order-1 bg-white rounded-lg shadow overflow-hidden"
+         x-data="{
+             method: @js($selectedCostMethod),
+             percent: @js((string) old('cost_percent', $truck->cost_percent ?? '')),
+             totalMsrp: @js($costSummary['total_msrp']),
+             money(value) { return value.toLocaleString('en-US', { style: 'currency', currency: 'USD' }); },
+         }">
         <div class="bg-yellow-500 px-6 py-4">
             <h2 class="text-xl font-semibold text-white">Cost Method</h2>
         </div>
@@ -113,18 +121,43 @@
                     </label>
                 @endforeach
                 <input type="number" step="0.01" min="0" max="100" name="cost_percent" placeholder="% of MSRP (e.g. 12)"
-                       value="{{ old('cost_percent', $truck->cost_percent) }}"
+                       value="{{ old('cost_percent', $truck->cost_percent) }}" x-model="percent"
                        x-show="method === 'fixed_percent'" x-bind:disabled="method !== 'fixed_percent'" x-bind:required="method === 'fixed_percent'"
                        @style(['display: none' => $selectedCostMethod !== 'fixed_percent'])
                        class="w-full sm:w-56 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
                 <button type="submit" class="rounded-md bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">Apply</button>
             </div>
-            <p class="text-sm text-gray-600" x-show="method === 'spread'" @style(['display: none' => $selectedCostMethod !== 'spread'])>
-                Each item's Our Cost is its MSRP share of the ${{ number_format((float) $truck->cost_of_truck, 2) }} cost of truck.
-            </p>
-            <p class="text-sm text-gray-600" x-show="method === 'fixed_percent'" @style(['display: none' => $selectedCostMethod !== 'fixed_percent'])>
-                Each item's Our Cost is this percentage of its own MSRP. Cost of truck isn't used.
-            </p>
+            <div class="rounded-md bg-gray-50 px-4 py-3 text-sm text-gray-700 flex flex-col gap-1">
+                <p x-show="method === 'spread'" @style(['display: none' => $selectedCostMethod !== 'spread'])>
+                    @if($costSummary['spread_percent'] !== null)
+                        {{ $costOfTruck }} cost of truck ÷ ${{ number_format($costSummary['total_msrp'], 2) }} total MSRP ({{ $itemCountLabel }})
+                        = <strong>{{ number_format($costSummary['spread_percent'], 2) }}% of MSRP</strong>. Each item's Our Cost is that share of its own MSRP.
+                    @elseif($costSummary['item_count'] > 0)
+                        No item has an MSRP, so the {{ $costOfTruck }} cost of truck is split evenly:
+                        <strong>${{ number_format((float) $truck->cost_of_truck / $costSummary['item_count'], 2) }} per item</strong>.
+                    @else
+                        No items yet. The {{ $costOfTruck }} cost of truck will be split across them by MSRP share.
+                    @endif
+                </p>
+                <p x-show="method === 'fixed_percent'" @style(['display: none' => $selectedCostMethod !== 'fixed_percent'])>
+                    Each item's Our Cost is this percentage of its own MSRP; cost of truck isn't used.
+                    <span x-show="percent !== '' && ! isNaN(percent)">
+                        At <strong x-text="percent + '%'"></strong>, the {{ $itemCountLabel }} would total
+                        <strong x-text="money(totalMsrp * percent / 100)"></strong> against the {{ $costOfTruck }} cost of truck.
+                    </span>
+                    @if($costSummary['spread_percent'] !== null)
+                        For comparison, spreading the cost of truck works out to {{ number_format($costSummary['spread_percent'], 2) }}% of MSRP.
+                    @endif
+                </p>
+                @if($costSummary['item_count'] > 0)
+                    <p>
+                        Items' Our Cost currently totals ${{ number_format($costSummary['total_our_cost'], 2) }}.
+                        @unless($costSummary['is_current'])
+                            <span class="font-medium text-amber-700">That's out of date: the saved method ({{ $truck->cost_method->label() }}) gives ${{ number_format($costSummary['expected_total'], 2) }}. Press Apply to re-price.</span>
+                        @endunless
+                    </p>
+                @endif
+            </div>
             <p class="text-xs text-gray-500">Apply re-prices every item on this truck, including sold ones. Adding, editing, moving or removing items re-applies it automatically.</p>
             @error('cost_method')
                 <p class="text-sm text-red-600">{{ $message }}</p>

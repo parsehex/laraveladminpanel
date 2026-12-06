@@ -126,18 +126,54 @@ class TruckCostMethodTest extends TestCase
         $response = $this->actingAs($admin)->get(route('admin.trucks.show', $truck));
 
         $response->assertSee('Spread truck cost by MSRP (25.00% of MSRP)');
+        $response->assertSee('$1,000.00 cost of truck ÷ $4,000.00 total MSRP (2 items)');
+        $response->assertSee('<strong>25.00% of MSRP</strong>', false);
+        $response->assertSee('Our Cost currently totals $1,000.00.');
+        $response->assertDontSee('out of date');
         $response->assertSee('action="'.route('admin.trucks.cost-method', $truck).'"', false);
         $response->assertDontSee('Apply to ALL Trucks');
     }
 
-    public function test_truck_page_shows_a_fixed_percentage(): void
+    public function test_truck_page_shows_an_even_split_when_no_item_has_an_msrp(): void
     {
         $admin = $this->userWithRole('admin');
-        $truck = $this->createTruck($admin, ['cost_method' => 'fixed_percent', 'cost_percent' => 12.5]);
+        $truck = $this->createTruck($admin, ['cost_of_truck' => 1000]);
+        $this->createItem($truck, $admin, ['msrp' => 0, 'price' => 500]);
+        $this->createItem($truck, $admin, ['msrp' => 0, 'price' => 500]);
+
+        $response = $this->actingAs($admin)->get(route('admin.trucks.show', $truck));
+
+        $response->assertSee('No item has an MSRP, so the $1,000.00 cost of truck is split evenly:');
+        $response->assertSee('<strong>$500.00 per item</strong>', false);
+        $response->assertDontSee('out of date');
+    }
+
+    public function test_truck_page_shows_a_fixed_percentage_next_to_the_spread_for_comparison(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $truck = $this->createTruck($admin, ['cost_of_truck' => 1000, 'cost_method' => 'fixed_percent', 'cost_percent' => 12.5]);
+        $this->createItem($truck, $admin, ['msrp' => 1000, 'price' => 125]);
+        $this->createItem($truck, $admin, ['msrp' => 3000, 'price' => 375]);
 
         $response = $this->actingAs($admin)->get(route('admin.trucks.show', $truck));
 
         $response->assertSee('Fixed 12.50% of MSRP');
+        $response->assertSee('For comparison, spreading the cost of truck works out to 25.00% of MSRP.');
+        $response->assertSee('Our Cost currently totals $500.00.');
+        $response->assertDontSee('out of date');
+    }
+
+    public function test_truck_page_warns_when_items_are_not_priced_by_the_saved_method(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $truck = $this->createTruck($admin, ['cost_of_truck' => 1000]);
+        $this->createItem($truck, $admin, ['msrp' => 1000, 'price' => 0]);
+        $this->createItem($truck, $admin, ['msrp' => 3000, 'price' => 0]);
+
+        $response = $this->actingAs($admin)->get(route('admin.trucks.show', $truck));
+
+        $response->assertSee('Our Cost currently totals $0.00.');
+        $response->assertSee('out of date: the saved method (Spread truck cost) gives $1,000.00. Press Apply to re-price.');
     }
 
     public function test_adding_an_item_to_a_fixed_percent_truck_prices_it_at_that_percentage(): void
