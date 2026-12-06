@@ -391,6 +391,18 @@ class TruckAppliance extends EloquentModel
         return (float) $this->price;
     }
 
+    /**
+     * Our Cost as a percentage of MSRP, or null when the item has no MSRP.
+     */
+    public function costPercentOfMsrp(): ?float
+    {
+        if ((float) $this->msrp <= 0) {
+            return null;
+        }
+
+        return (float) $this->price / (float) $this->msrp * 100;
+    }
+
     public static function partsCostSql(string $applianceTable = 'truck_appliances'): string
     {
         return "COALESCE((SELECT SUM(cost) FROM appliance_parts WHERE appliance_parts.truck_appliance_id = {$applianceTable}.id), 0)";

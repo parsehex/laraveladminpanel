@@ -57,7 +57,9 @@ List endpoints return `{"data": [...], "links": {...}, "meta": {...}}`. Useful `
   - Get the real list from `/statuses`.
   - Items with no status are reported as `Triage`.
 - **Money**: plain numbers in dollars.
-  - `our_cost` is what we paid ("Our Cost" in the admin). It's calculated, not entered: the truck's cost is spread across its items by MSRP share, so adding an item or changing an MSRP shifts `our_cost` on the other items on that truck.
+  - `our_cost` is what we paid ("Our Cost" in the admin). It's calculated, not entered, from the truck's `cost_method`:
+    - `spread`: the truck's `cost_of_truck` is split across its items by MSRP share, so adding, removing or moving an item, or changing an MSRP, shifts `our_cost` on the other items on that truck.
+    - `fixed_percent`: each item's `our_cost` is the truck's `cost_percent` of its own MSRP.
   - `parts_cost` is the cost of parts added to the item.
   - `total_cost` = `our_cost` + `parts_cost`.
   - The rest are `msrp` and `sold_price`.
@@ -85,6 +87,7 @@ The default order is newest first.
 **Fields:**
 - `id`, `name`, `status`, `arrival_date`, `notes`, `url`
 - `units_on_truck`, `cost_of_truck`, `shipping_cost`
+- `cost_method` (`spread` or `fixed_percent`) and `cost_percent` (the % of MSRP for `fixed_percent`, otherwise null)
 - `item_count`, and `status_counts` as `{status: count}`
 - `total_msrp`, `total_our_cost`
 - `revenue_to_date`: sum of sold prices
@@ -200,7 +203,7 @@ CSV columns, in the same format as the truck page's Export:
 - Receiving Condition is `A-Grade`, `B-Grade`, `C-Grade` or `D-Grade`.
 - A row whose Unit Label (or, without one, Serial #) matches an existing item on that truck **updates** that item instead of adding a new one.
 - Model # may be blank. Don't make up model numbers or serials: if a label can't be read, leave the field blank and list those rows for the user to check.
-- MSRP is required on every row. Our Cost should be filled in too, or ask the user how to set it, rather than leaving it at 0.
+- MSRP is required on every row. Our Cost is ignored on import: after the import, the truck's cost method re-prices every item on it. Leave it blank.
 - There is no notes column. Ask the user before adding condition notes to Product Name, because Product Name shows everywhere in the admin.
 
 ## Making changes
@@ -241,7 +244,7 @@ Returns 201 with the new item.
 Edit an item's details. Send only the fields to change, using the same fields as adding an item (except `status`). Existing gaps on the item (for example no receiving condition) don't block an edit; a field you send is validated like the admin form.
 
 - An item can't switch between appliance and furniture.
-- Changing `model_number` or `msrp` re-matches the model (and may create one), and recalculates `our_cost` across the truck.
+- Changing `model_number` or `msrp` re-matches the model (and may create one), and recalculates `our_cost` across the truck with its cost method.
 - Status, location, sale details, unit label and cost each have their own endpoint or can't be set; sending them returns a 422 pointing to the right place.
 
 ### PATCH `/items/{id}/status` (needs appliance.edit)

@@ -41,7 +41,7 @@ class StoreItemRequest extends StoreTruckApplianceRequest
         return [
             'status.in' => __('Unknown starting status. Use a name from GET /statuses (not Sold).'),
             'unit_label.prohibited' => __('Unit labels are assigned automatically.'),
-            'price.prohibited' => __('Our cost is calculated from the truck’s cost and each item’s MSRP; it can’t be set directly.'),
+            'price.prohibited' => __('Our cost is set by the truck’s cost method from each item’s MSRP; it can’t be set directly.'),
             'quantity.prohibited' => __('Each item is one unit; add more items instead.'),
         ];
     }

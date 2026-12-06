@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\ItemType;
+use App\Enums\TruckCostMethod;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreTruckApplianceRequest;
 use App\Http\Requests\UpdateTruckApplianceRequest;
@@ -106,6 +107,9 @@ class TruckApplianceController extends Controller
                     'user_id' => $request->user()->id,
                 ]);
             }
+
+            TruckPricing::recalculate($truck);
+            TruckPricing::recalculate($destination);
         });
 
         UserAction::log('move_truck_items', null, [
@@ -122,34 +126,42 @@ class TruckApplianceController extends Controller
             ->with('success', 'Moved '.$count.' '.($count === 1 ? 'unit' : 'units').' to '.$destination->name.'.');
     }
 
-    public function setCostPercent(Request $request, Truck $truck)
+    /**
+     * Save the truck's Cost Method and re-price every item on it.
+     */
+    public function applyCostMethod(Request $request, Truck $truck): RedirectResponse
     {
         abort_unless($request->user()?->can('appliance.edit'), 403);
 
         $data = $request->validate([
-            'cost_percent' => ['required', 'numeric'],
-            'apply_all' => ['nullable'],
+            'cost_method' => ['required', Rule::enum(TruckCostMethod::class)],
+            'cost_percent' => ['exclude_unless:cost_method,'.TruckCostMethod::FixedPercent->value, 'required', 'numeric', 'min:0', 'max:100'],
+        ], [
+            'cost_percent.required' => __('Enter the percentage of MSRP each item cost.'),
         ]);
 
-        $percent = (float) $data['cost_percent'] / 100;
+        $method = TruckCostMethod::from($data['cost_method']);
+        $percent = $method === TruckCostMethod::FixedPercent ? $data['cost_percent'] : null;
 
-        if ($request->has('apply_all')) {
-            abort_unless($request->user()?->can('appliance.cost-override'), 403);
+        DB::transaction(function () use ($truck, $method, $percent, $request): void {
+            $truck->update([
+                'cost_method' => $method,
+                'cost_percent' => $percent,
+                'updated_by' => $request->user()->id,
+            ]);
 
-            Truck::query()->with('appliances')->each(function (Truck $truck) use ($percent) {
-                foreach ($truck->appliances as $appliance) {
-                    $appliance->update(['price' => (float) $appliance->msrp * $percent]);
-                }
-            });
+            TruckPricing::recalculate($truck);
+        });
 
-            return redirect()->route('admin.trucks.show', $truck)->with('success', 'Cost % applied to all trucks.');
-        }
+        UserAction::log('set_cost_method', null, [
+            'truck_id' => $truck->id,
+            'cost_method' => $method->value,
+            'cost_percent' => $percent,
+        ]);
 
-        foreach ($truck->appliances as $appliance) {
-            $appliance->update(['price' => (float) $appliance->msrp * $percent]);
-        }
-
-        return redirect()->route('admin.trucks.show', $truck)->with('success', 'Cost % applied to this truck.');
+        return redirect()
+            ->route('admin.trucks.show', $truck)
+            ->with('success', __('Cost method saved and applied to this truck’s items.'));
     }
 
     public function export(Request $request, Truck $truck)

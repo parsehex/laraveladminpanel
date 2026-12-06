@@ -176,6 +176,20 @@ class ApiInventoryTest extends TestCase
             ->assertJsonValidationErrors('type');
     }
 
+    public function test_trucks_report_their_cost_method(): void
+    {
+        $spread = $this->truck('Spread');
+        $fixed = $this->truck('Fixed', ['cost_method' => 'fixed_percent', 'cost_percent' => 12.5]);
+
+        $this->getJson(route('api.v1.trucks.show', $spread))
+            ->assertJsonPath('data.cost_method', 'spread')
+            ->assertJsonPath('data.cost_percent', null);
+
+        $this->getJson(route('api.v1.trucks.show', $fixed))
+            ->assertJsonPath('data.cost_method', 'fixed_percent')
+            ->assertJsonPath('data.cost_percent', 12.5);
+    }
+
     public function test_trucks_include_item_counts_status_counts_and_totals(): void
     {
         $truck = $this->truck('PCMH-002');

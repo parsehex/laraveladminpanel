@@ -17,6 +17,7 @@ use App\Support\ApplianceStatusFilter;
 use App\Support\DataTable;
 use App\Support\InventoryCostRange;
 use App\Support\PageSize;
+use App\Support\TruckPricing;
 use App\Support\TruckUnitLabels;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -395,6 +396,7 @@ class TruckController extends Controller
 
         return view('admin.trucks.show', [
             'truck' => $truck,
+            'costPercentOfMsrp' => TruckPricing::percentOfMsrp($truck, (float) $allAppliances->sum('msrp')),
             'categories' => $categories,
             'models' => $models,
             'appliances' => $appliances,
@@ -455,7 +457,13 @@ class TruckController extends Controller
         $data = $request->validated();
         $data['updated_by'] = $request->user()->id;
 
-        $truck->update($data);
+        DB::transaction(function () use ($truck, $data): void {
+            $truck->update($data);
+
+            if ($truck->wasChanged('cost_of_truck')) {
+                TruckPricing::recalculate($truck);
+            }
+        });
 
         UserAction::log('edit_truck', null, [
             'truck_id' => $truck->id,

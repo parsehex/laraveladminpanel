@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TruckCostMethod;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,11 +17,20 @@ class Truck extends Model
         'units_on_truck',
         'cost_of_truck',
         'shipping_cost',
+        'cost_method',
+        'cost_percent',
         'arrival_date',
         'status',
         'notes',
         'created_by',
         'updated_by',
+    ];
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'cost_method' => 'spread',
     ];
 
     protected function casts(): array
@@ -30,6 +40,8 @@ class Truck extends Model
             'units_on_truck' => 'integer',
             'cost_of_truck' => 'decimal:2',
             'shipping_cost' => 'decimal:2',
+            'cost_method' => TruckCostMethod::class,
+            'cost_percent' => 'decimal:2',
         ];
     }
 

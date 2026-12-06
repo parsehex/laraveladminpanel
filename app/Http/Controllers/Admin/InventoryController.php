@@ -429,10 +429,11 @@ class InventoryController extends Controller
         ]);
 
         $oldTruckId = $appliance->truck_id;
-        $oldTruckName = $appliance->truck?->name ?? 'Unassigned';
+        $oldTruck = $appliance->truck;
+        $oldTruckName = $oldTruck?->name ?? 'Unassigned';
         $newTruck = Truck::findOrFail($data['truck_id']);
 
-        DB::transaction(function () use ($appliance, $newTruck, $oldTruckName, $request) {
+        DB::transaction(function () use ($appliance, $newTruck, $oldTruck, $oldTruckName, $request) {
             $appliance->update([
                 'truck_id' => $newTruck->id,
                 'updated_by' => $request->user()->id,
@@ -444,6 +445,11 @@ class InventoryController extends Controller
                 'parts_ordered' => false,
                 'user_id' => $request->user()->id,
             ]);
+
+            if ($oldTruck) {
+                TruckPricing::recalculate($oldTruck);
+            }
+            TruckPricing::recalculate($newTruck);
         });
 
         UserAction::log('move_truck_item', $appliance->id, [

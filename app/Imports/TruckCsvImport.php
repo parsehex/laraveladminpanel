@@ -6,6 +6,7 @@ use App\Imports\Concerns\ParsesCsv;
 use App\Models\Truck;
 use App\Models\User;
 use App\Models\UserAction;
+use App\Support\TruckPricing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -93,6 +94,10 @@ class TruckCsvImport
                 if ($parsed['existing']) {
                     $parsed['existing']->update($payload);
                     $updated++;
+
+                    if ($parsed['existing']->wasChanged('cost_of_truck')) {
+                        TruckPricing::recalculate($parsed['existing']);
+                    }
 
                     UserAction::log('edit_truck', null, [
                         'truck_id' => $parsed['existing']->id,

@@ -131,6 +131,34 @@ CSV;
         ]);
     }
 
+    public function test_import_that_changes_the_cost_of_truck_re_spreads_its_items(): void
+    {
+        $user = $this->adminUser();
+
+        $truck = Truck::query()->create([
+            'name' => 'Route 7 Delivery',
+            'units_on_truck' => 2,
+            'cost_of_truck' => 1000,
+            'shipping_cost' => 0,
+            'arrival_date' => '2026-01-01',
+            'status' => 'active',
+            'created_by' => $user->id,
+            'updated_by' => $user->id,
+        ]);
+        $small = $truck->appliances()->create(['msrp' => 100, 'price' => 250, 'quantity' => 1]);
+        $large = $truck->appliances()->create(['msrp' => 300, 'price' => 750, 'quantity' => 1]);
+
+        $csv = <<<'CSV'
+Name,Units on Truck,Cost of Truck,Shipping Cost,Arrival Date,Status,Notes
+Route 7 Delivery,2,2000.00,0,2026-01-01,active,
+CSV;
+
+        $this->importAndConfirm($user, $csv)->assertRedirect();
+
+        $this->assertSame('500.00', $small->fresh()->price);
+        $this->assertSame('1500.00', $large->fresh()->price);
+    }
+
     public function test_user_without_permission_cannot_import_trucks(): void
     {
         $this->seed(RolePermissionSeeder::class);

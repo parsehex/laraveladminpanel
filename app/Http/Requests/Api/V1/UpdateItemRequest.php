@@ -129,7 +129,7 @@ class UpdateItemRequest extends UpdateTruckApplianceRequest
             'sold_by.prohibited' => __('Change sale details with PATCH /items/{id}/sale.'),
             'sold_at.prohibited' => __('Change sale details with PATCH /items/{id}/sale.'),
             'unit_label.prohibited' => __('Unit labels can’t be changed through the API.'),
-            'price.prohibited' => __('Our cost is calculated from the truck’s cost and each item’s MSRP; it can’t be set directly.'),
+            'price.prohibited' => __('Our cost is set by the truck’s cost method from each item’s MSRP; it can’t be set directly.'),
             'quantity.prohibited' => __('Each item is one unit.'),
         ];
     }

@@ -37,6 +37,18 @@
                 <dd class="mt-1 text-sm text-gray-900">${{ number_format((float) $truck->shipping_cost, 2) }}</dd>
             </div>
             <div>
+                <dt class="text-sm font-medium text-gray-500">Cost method</dt>
+                <dd class="mt-1 text-sm text-gray-900">
+                    @if($truck->cost_method === \App\Enums\TruckCostMethod::FixedPercent)
+                        Fixed {{ number_format((float) $truck->cost_percent, 2) }}% of MSRP
+                    @elseif($costPercentOfMsrp !== null)
+                        Spread truck cost by MSRP ({{ number_format($costPercentOfMsrp, 2) }}% of MSRP)
+                    @else
+                        Spread truck cost by MSRP
+                    @endif
+                </dd>
+            </div>
+            <div>
                 <dt class="text-sm font-medium text-gray-500">Arrival date</dt>
                 <dd class="mt-1 text-sm text-gray-900">{{ $truck->arrival_date ? $truck->arrival_date->format('Y-m-d') : '-' }}</dd>
             </div>
@@ -84,18 +96,42 @@
     </div>
 
     @canAccess('appliance.edit')
-    <div class="order-1 bg-white rounded-lg shadow overflow-hidden">
+    @php
+        $selectedCostMethod = old('cost_method', $truck->cost_method->value);
+    @endphp
+    <div class="order-1 bg-white rounded-lg shadow overflow-hidden" x-data="{ method: @js($selectedCostMethod) }">
         <div class="bg-yellow-500 px-6 py-4">
-            <h2 class="text-xl font-semibold text-white">Set Our Cost % (e.g. 12 for 12% of MSRP)</h2>
+            <h2 class="text-xl font-semibold text-white">Cost Method</h2>
         </div>
-        <form method="POST" action="{{ route('admin.trucks.cost-percent', $truck) }}" class="p-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <form method="POST" action="{{ route('admin.trucks.cost-method', $truck) }}" class="p-5 flex flex-col gap-3">
             @csrf
-            <input type="number" step="0.01" name="cost_percent" placeholder="Enter % (e.g. 12)" required
-                   class="w-full sm:w-80 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
-            <button type="submit" class="rounded-md bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">Apply to This Truck</button>
-            @canAccess('appliance.cost-override')
-            <button type="submit" name="apply_all" value="1" class="rounded-md bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700">Apply to ALL Trucks</button>
-            @endcanAccess
+            <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                @foreach(\App\Enums\TruckCostMethod::cases() as $costMethod)
+                    <label class="inline-flex items-center gap-2 text-sm font-medium text-gray-700">
+                        <input type="radio" name="cost_method" value="{{ $costMethod->value }}" x-model="method" @checked($selectedCostMethod === $costMethod->value)>
+                        {{ $costMethod->label() }}
+                    </label>
+                @endforeach
+                <input type="number" step="0.01" min="0" max="100" name="cost_percent" placeholder="% of MSRP (e.g. 12)"
+                       value="{{ old('cost_percent', $truck->cost_percent) }}"
+                       x-show="method === 'fixed_percent'" x-bind:disabled="method !== 'fixed_percent'" x-bind:required="method === 'fixed_percent'"
+                       @style(['display: none' => $selectedCostMethod !== 'fixed_percent'])
+                       class="w-full sm:w-56 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                <button type="submit" class="rounded-md bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">Apply</button>
+            </div>
+            <p class="text-sm text-gray-600" x-show="method === 'spread'" @style(['display: none' => $selectedCostMethod !== 'spread'])>
+                Each item's Our Cost is its MSRP share of the ${{ number_format((float) $truck->cost_of_truck, 2) }} cost of truck.
+            </p>
+            <p class="text-sm text-gray-600" x-show="method === 'fixed_percent'" @style(['display: none' => $selectedCostMethod !== 'fixed_percent'])>
+                Each item's Our Cost is this percentage of its own MSRP. Cost of truck isn't used.
+            </p>
+            <p class="text-xs text-gray-500">Apply re-prices every item on this truck, including sold ones. Adding, editing, moving or removing items re-applies it automatically.</p>
+            @error('cost_method')
+                <p class="text-sm text-red-600">{{ $message }}</p>
+            @enderror
+            @error('cost_percent')
+                <p class="text-sm text-red-600">{{ $message }}</p>
+            @enderror
         </form>
     </div>
     @endcanAccess

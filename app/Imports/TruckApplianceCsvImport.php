@@ -12,6 +12,7 @@ use App\Models\Truck;
 use App\Models\TruckAppliance;
 use App\Models\User;
 use App\Models\UserAction;
+use App\Support\TruckPricing;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +33,6 @@ class TruckApplianceCsvImport
         'model',
         'product_name',
         'quantity',
-        'price',
         'serial_number',
         'receiving_condition',
         'msrp',
@@ -54,7 +54,6 @@ class TruckApplianceCsvImport
         'model' => 'Model',
         'product_name' => 'Product Name',
         'quantity' => 'Quantity',
-        'price' => 'Our Cost',
         'serial_number' => 'Serial #',
         'receiving_condition' => 'Receiving Condition',
         'msrp' => 'MSRP',
@@ -187,6 +186,8 @@ class TruckApplianceCsvImport
                 ]));
                 $imported++;
             }
+
+            TruckPricing::recalculate($truck);
         });
 
         return new CsvImportResult($imported, $updated);
@@ -298,7 +299,6 @@ class TruckApplianceCsvImport
         $modelNumber = $this->normalizeIdentifier((string) $this->csvValue($row, $columns, ['model', 'model_number', 'model_'], 3));
         $productName = trim((string) $this->csvValue($row, $columns, ['product_name', 'product'], 4));
         $quantity = (int) $this->csvValue($row, $columns, ['quantity'], 5);
-        $ourCost = $this->csvMoney($this->csvValue($row, $columns, ['our_cost', 'cost'], 6));
         $serialNumber = $this->normalizeIdentifier((string) $this->csvValue($row, $columns, ['serial', 'serial_number'], 7));
         $receivingCondition = trim((string) $this->csvValue($row, $columns, ['receiving_condition'], 8));
         $msrp = $this->csvMoney($this->csvValue($row, $columns, ['msrp'], 9));
@@ -321,7 +321,6 @@ class TruckApplianceCsvImport
             'model' => $modelNumber !== '' ? $modelNumber : null,
             'product_name' => $productName !== '' ? $productName : null,
             'quantity' => $quantity,
-            'price' => $ourCost,
             'serial_number' => $serialNumber !== '' ? $serialNumber : null,
             'receiving_condition' => $receivingCondition !== '' ? $receivingCondition : null,
             'msrp' => $msrp,
@@ -414,7 +413,6 @@ class TruckApplianceCsvImport
             'brand' => $brand ?: null,
             'product_name' => $productName ?: null,
             'quantity' => $quantity,
-            'price' => $ourCost,
             'msrp' => $msrp,
             'fuel_type' => $fuelType ?: null,
             'receiving_condition' => $receivingCondition ?: null,
@@ -542,7 +540,6 @@ class TruckApplianceCsvImport
             'model' => $existing->model?->model_number,
             'product_name' => $existing->product_name,
             'quantity' => $existing->quantity,
-            'price' => $existing->price,
             'serial_number' => $existing->serial_number !== null ? trim((string) $existing->serial_number) : null,
             'receiving_condition' => $existing->receiving_condition,
             'msrp' => $existing->msrp,
@@ -561,7 +558,6 @@ class TruckApplianceCsvImport
             'model' => $display['model'],
             'product_name' => $display['product_name'],
             'quantity' => $display['quantity'],
-            'price' => $payload['price'],
             'serial_number' => $payload['serial_number'],
             'receiving_condition' => $payload['receiving_condition'],
             'msrp' => $payload['msrp'],

@@ -307,6 +307,32 @@ CSV;
         ]);
     }
 
+    public function test_import_ignores_our_cost_and_re_prices_the_truck_with_its_cost_method(): void
+    {
+        [$user, $truck] = $this->adminAndTruck('Spread Truck');
+
+        $existing = TruckAppliance::query()->create([
+            'truck_id' => $truck->id,
+            'serial_number' => 'KEEP-1',
+            'msrp' => 100,
+            'price' => 500,
+            'quantity' => 1,
+            'status' => 'Triage',
+            'created_by' => $user->id,
+            'updated_by' => $user->id,
+        ]);
+
+        $csv = <<<'CSV'
+Unit Label,Category,Sub Category,Brand,Model #,Product Name,Quantity,Our Cost,Serial #,Receiving Condition,MSRP,Fuel Type,Status,Total Parts Cost
+,Washer,Top Load,Whirlpool,WTW5000DW1,Top Load Washer,1,999.00,NEW-1,A-Grade,400.00,Electric,Testing,
+CSV;
+
+        $this->importAndConfirm($user, $truck, $csv)->assertRedirect();
+
+        $this->assertSame('100.00', $existing->fresh()->price);
+        $this->assertSame('400.00', TruckAppliance::query()->where('serial_number', 'NEW-1')->value('price'));
+    }
+
     public function test_import_can_set_sold_info_on_appliances(): void
     {
         $this->seed(RolePermissionSeeder::class);

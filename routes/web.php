@@ -499,9 +499,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('trucks/{truck}/appliances', [TruckApplianceController::class, 'store'])
         ->middleware('permission:appliance.create')
         ->name('trucks.appliances.store');
-    Route::post('trucks/{truck}/cost-percent', [TruckApplianceController::class, 'setCostPercent'])
+    Route::post('trucks/{truck}/cost-method', [TruckApplianceController::class, 'applyCostMethod'])
         ->middleware('permission:appliance.edit')
-        ->name('trucks.cost-percent');
+        ->name('trucks.cost-method');
     Route::get('trucks/{truck}/appliances/export', [TruckApplianceController::class, 'export'])
         ->middleware('permission:trucks.view')
         ->name('trucks.appliances.export');

@@ -57,6 +57,29 @@ class ApplianceTotalCostTest extends TestCase
         ], $overrides));
     }
 
+    public function test_appliance_show_gives_our_cost_as_a_percentage_of_msrp(): void
+    {
+        $user = $this->adminUser();
+        $truck = $this->createTruck($user);
+        $appliance = $this->createAppliance($truck, $user, ['price' => 200, 'msrp' => 800]);
+
+        $response = $this->actingAs($user)->get(route('admin.inventory.show', $appliance));
+
+        $response->assertSee('Our Cost is 25.00% of MSRP');
+    }
+
+    public function test_appliance_show_leaves_out_the_percentage_when_there_is_no_msrp(): void
+    {
+        $user = $this->adminUser();
+        $truck = $this->createTruck($user);
+        $appliance = $this->createAppliance($truck, $user, ['price' => 200, 'msrp' => 0]);
+
+        $response = $this->actingAs($user)->get(route('admin.inventory.show', $appliance));
+
+        $response->assertOk();
+        $response->assertDontSee('% of MSRP');
+    }
+
     public function test_appliance_show_total_cost_is_our_cost_plus_live_parts(): void
     {
         $user = $this->adminUser();

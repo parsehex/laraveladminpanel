@@ -4,6 +4,7 @@
     $status = $appliance->status ?: 'Triage';
     $partsCost = $appliance->partsCost();
     $totalCost = $appliance->totalCost();
+    $costPercentOfMsrp = $appliance->costPercentOfMsrp();
     $soldPrice = $appliance->sold_price !== null ? (float) $appliance->sold_price : null;
     $cost = $appliance->salesCost();
     $profit = (float) ($appliance->sold_price ?? 0) - $cost;
@@ -122,6 +123,9 @@ $inventoryListRoute = $isFurniture ? 'admin.inventory.furniture' : 'admin.invent
                 <div>
                     <dt>MSRP</dt>
                     <dd>${{ number_format($appliance->msrp, 2) }}</dd>
+                    @if($costPercentOfMsrp !== null)
+                        <p>Our Cost is {{ number_format($costPercentOfMsrp, 2) }}% of MSRP</p>
+                    @endif
                 </div>
                 @if($status === 'Sold' || $soldPrice !== null)
                 <div>

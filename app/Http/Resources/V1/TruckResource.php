@@ -28,6 +28,8 @@ class TruckResource extends ApiResource
             'units_on_truck' => $this->units_on_truck,
             'cost_of_truck' => $this->money($this->cost_of_truck),
             'shipping_cost' => $this->money($this->shipping_cost),
+            'cost_method' => $this->cost_method->value,
+            'cost_percent' => $this->cost_percent !== null ? $this->money($this->cost_percent) : null,
             'notes' => $this->notes,
             'item_count' => $this->loaded('item_count', fn ($value) => (int) $value),
             'status_counts' => $this->loaded('status_counts', fn ($value) => (object) ($value ?? [])),
