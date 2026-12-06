@@ -516,9 +516,10 @@ class FurnitureInventoryTest extends TestCase
         $response->assertOk();
         $response->assertSee('name="item_type" value="furniture"', false);
         $response->assertDontSee('name="item_type" value="appliance"', false);
-        $response->assertSee('Furniture item — shows furniture categories');
-        $response->assertSee('Furniture item — the type can’t change after it’s added');
         $response->assertSee('(optional — groups identical pieces)');
+        $html = $response->getContent();
+        $this->assertMatchesRegularExpression('/data-item-type-option="furniture"\s+aria-pressed="true"\s+aria-label="Furniture item"\s+class=/', $html, 'The add form starts on Furniture and can be switched.');
+        $this->assertMatchesRegularExpression('/data-item-type-option="appliance"\s+aria-pressed="false"\s+aria-label="Appliance item"\s+disabled/', $html, 'The edit form locks the item type.');
 
         $emptyTruck = Truck::query()->create([
             'name' => 'Appliance Truck',
