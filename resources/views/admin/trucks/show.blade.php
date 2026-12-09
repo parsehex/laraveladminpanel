@@ -270,7 +270,7 @@
                         $applianceStatus = $appliance->status ?: 'Triage';
                         $rowColors = \App\Support\InventoryStatusAppearance::colors($applianceStatus, muted: true);
                     @endphp
-                    <tr class="appliance-status-row" style="--status-bg: {{ $rowColors['background'] }}; --status-fg: {{ $rowColors['text'] }};">
+                    <tr @class(['appliance-status-row', 'appliance-last-added' => $appliance->id === $lastAddedApplianceId]) style="--status-bg: {{ $rowColors['background'] }}; --status-fg: {{ $rowColors['text'] }};" @if($appliance->id === $lastAddedApplianceId) title="Last item added to this truck" @endif>
                         <td class="truck-check-cell p-0 whitespace-nowrap text-sm text-gray-700">
                             <label class="flex h-full cursor-pointer items-center px-4 py-3">
                                 <input type="checkbox" name="truck_print_ids[]" value="{{ $appliance->id }}" data-truck-appliance-checkbox>
@@ -281,7 +281,12 @@
                             <x-admin.status-chip :status="$applianceStatus" />
                         </x-admin.data-table.cell>
                         <x-admin.data-table.cell column="subcategory" truncate title="{{ $appliance->subcategory ?: '-' }}">{{ $appliance->subcategory ?: '-' }}</x-admin.data-table.cell>
-                        <x-admin.data-table.cell column="unit_label" truncate title="{{ $appliance->unit_label ?: '-' }}">{{ $appliance->unit_label ?: '-' }}</x-admin.data-table.cell>
+                        <x-admin.data-table.cell column="unit_label" :truncate="$appliance->id !== $lastAddedApplianceId" title="{{ $appliance->unit_label ?: '-' }}">
+                            {{ $appliance->unit_label ?: '-' }}
+                            @if($appliance->id === $lastAddedApplianceId)
+                            <span class="ml-1 inline-flex rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white" data-last-added-badge>Last added</span>
+                            @endif
+                        </x-admin.data-table.cell>
                         <x-admin.data-table.cell column="model" title="{{ $appliance->model?->model_number ?? '-' }}">{{ $appliance->model?->model_number ?? '-' }}</x-admin.data-table.cell>
                         <x-admin.data-table.cell column="serial_number" title="{{ $appliance->serial_number ?: '-' }}">{{ $appliance->serial_number ?: '-' }}</x-admin.data-table.cell>
                         <x-admin.data-table.cell column="brand" truncate title="{{ $appliance->brand ?: '-' }}">{{ $appliance->brand ?: '-' }}</x-admin.data-table.cell>
@@ -520,6 +525,18 @@
 
     .appliance-status-row:hover > td {
         filter: brightness(0.96);
+    }
+
+    .appliance-last-added > td {
+        box-shadow: inset 0 3px 0 #f59e0b, inset 0 -3px 0 #f59e0b;
+    }
+
+    .appliance-last-added > td:first-child {
+        box-shadow: inset 0 3px 0 #f59e0b, inset 0 -3px 0 #f59e0b, inset 3px 0 0 #f59e0b;
+    }
+
+    .appliance-last-added > td:last-child {
+        box-shadow: inset 0 3px 0 #f59e0b, inset 0 -3px 0 #f59e0b, inset -3px 0 0 #f59e0b;
     }
 
     .swal-photo-gallery {

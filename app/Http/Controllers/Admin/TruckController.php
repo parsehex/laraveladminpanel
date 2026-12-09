@@ -385,6 +385,13 @@ class TruckController extends Controller
             ->get();
         $truck->setRelation('appliances', $allAppliances);
 
+        $lastAddedApplianceId = $allAppliances
+            ->sortBy([
+                fn (TruckAppliance $a, TruckAppliance $b) => ($b->created_at?->getTimestamp() ?? 0) <=> ($a->created_at?->getTimestamp() ?? 0),
+                fn (TruckAppliance $a, TruckAppliance $b) => $b->id <=> $a->id,
+            ])
+            ->first()?->id;
+
         $categoryIds = $allAppliances->pluck('category_id')->filter()->unique()->values();
         $modelIds = $allAppliances->pluck('model_id')->filter()->unique()->values();
         $categories = Category::query()->whereIn('id', $categoryIds)->orderBy('name')->get();
@@ -400,6 +407,7 @@ class TruckController extends Controller
             'categories' => $categories,
             'models' => $models,
             'appliances' => $appliances,
+            'lastAddedApplianceId' => $lastAddedApplianceId,
             'destinationTrucks' => $destinationTrucks,
             'dataTable' => $dataTable,
             ...$dataTable->sortState($request),
