@@ -98,6 +98,7 @@ class InventoryController extends Controller
 
         $groupStatuses = collect();
         $groupTrucks = collect();
+        $groupLocations = collect();
 
         if ($listView === self::LIST_VIEW_MODELS) {
             $groups = new FurnitureModelGroups;
@@ -113,6 +114,7 @@ class InventoryController extends Controller
             $unitIds = $rows->pluck('unit_id')->filter()->values()->all();
             $groupStatuses = $groups->statusCounts($modelIds, $unitIds);
             $groupTrucks = $groups->truckCounts($modelIds, $unitIds);
+            $groupLocations = $groups->locationCounts($modelIds, $unitIds);
         } else {
             $query = $this->listedItems($type)
                 ->with(['truck', 'category', 'model', 'statusHistories'])
@@ -189,6 +191,7 @@ class InventoryController extends Controller
             'items' => $items,
             'groupStatuses' => $groupStatuses,
             'groupTrucks' => $groupTrucks,
+            'groupLocations' => $groupLocations,
             'brands' => $brands,
             'categories' => $categories,
             'subcategories' => $subcategories,
@@ -778,6 +781,11 @@ class InventoryController extends Controller
                 [
                     'key' => 'trucks',
                     'label' => 'Trucks',
+                    'sortable' => false,
+                ],
+                [
+                    'key' => 'locations',
+                    'label' => 'Location',
                     'sortable' => false,
                 ],
                 [

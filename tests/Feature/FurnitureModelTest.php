@@ -108,6 +108,26 @@ class FurnitureModelTest extends TestCase
         $response->assertDontSee('WF-010-001');
     }
 
+    public function test_grouped_list_shows_unit_counts_per_location(): void
+    {
+        $truck = $this->truck('WF-012');
+        $coffeeTable = $this->catalogModel('OVL-35', 'Oval Coffee Table');
+        $this->unit($truck, $coffeeTable, 'WF-012-001')->update(['location' => 'Warehouse A']);
+        $this->unit($truck, $coffeeTable, 'WF-012-002')->update(['location' => ' Warehouse A ']);
+        $this->unit($truck, $coffeeTable, 'WF-012-003')->update(['location' => 'Showroom']);
+        $this->unit($truck, $coffeeTable, 'WF-012-004')->update(['location' => '']);
+        $this->unit($truck, $coffeeTable, 'WF-012-005');
+
+        $response = $this->actingAs($this->user)->get(route('admin.inventory.furniture'));
+
+        $response->assertOk();
+        $response->assertSeeInOrder([
+            'Showroom <span class="text-gray-500">(1)</span>',
+            'Warehouse A <span class="text-gray-500">(2)</span>',
+            'No location <span class="text-gray-500">(2)</span>',
+        ], false);
+    }
+
     public function test_grouped_list_excludes_appliances_and_units_on_deleted_trucks(): void
     {
         $liveTruck = $this->truck('Live Truck');

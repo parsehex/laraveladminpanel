@@ -66,11 +66,20 @@
                         @endforeach
                     </div>
                 </x-admin.data-table.cell>
+                <x-admin.data-table.cell column="locations" class="min-w-[10rem] whitespace-normal!">
+                    <div class="flex flex-col gap-0.5">
+                        @foreach($groupLocations->get($groupKey, []) as $locationCount)
+                        <span class="{{ $locationCount['location'] === null ? 'italic text-gray-400' : '' }}">
+                            {{ $locationCount['location'] ?? 'No location' }} <span class="text-gray-500">({{ $locationCount['count'] }})</span>
+                        </span>
+                        @endforeach
+                    </div>
+                </x-admin.data-table.cell>
                 <x-admin.data-table.cell column="last_received" title="{{ $group->last_received_at?->format('Y-m-d H:i:s') ?? 'N/A' }}">{{ $group->last_received_at?->format('m/d/y') ?? 'N/A' }}</x-admin.data-table.cell>
             </tr>
             @empty
             <tr>
-                <td colspan="8" class="px-6 py-8 text-center text-gray-500">No furniture found.</td>
+                <td colspan="9" class="px-6 py-8 text-center text-gray-500">No furniture found.</td>
             </tr>
             @endforelse
         </tbody>

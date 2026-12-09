@@ -21,6 +21,8 @@ class FurnitureModelGroups
 
     private const STATUS_SQL = "COALESCE(NULLIF(truck_appliances.status, ''), 'Triage')";
 
+    private const LOCATION_SQL = "NULLIF(TRIM(truck_appliances.location), '')";
+
     /**
      * @return Builder<TruckAppliance>
      */
@@ -126,6 +128,39 @@ class FurnitureModelGroups
                 ->map(fn (object $row) => [
                     'truck_id' => (int) $row->truck_id,
                     'truck_name' => (string) $row->truck_name,
+                    'count' => (int) $row->unit_count,
+                ])
+                ->values()
+                ->all());
+    }
+
+    /**
+     * Unit counts per location for each row, keyed by key(). Locations are ordered by name, with
+     * units that have no location counted last under a null location.
+     *
+     * @param  list<int>  $modelIds
+     * @param  list<int>  $unitIds  model-less units shown as their own rows
+     * @return Collection<int|string, list<array{location: ?string, count: int}>>
+     */
+    public function locationCounts(array $modelIds, array $unitIds = []): Collection
+    {
+        $rows = $this->unitsForGroups($modelIds, $unitIds)
+            ->select('truck_appliances.model_id')
+            ->selectRaw(self::UNIT_KEY_SQL.' as unit_id')
+            ->selectRaw(self::LOCATION_SQL.' as location_name')
+            ->selectRaw('COUNT(*) as unit_count')
+            ->groupBy('truck_appliances.model_id')
+            ->groupByRaw(self::UNIT_KEY_SQL)
+            ->groupByRaw(self::LOCATION_SQL)
+            ->orderByRaw(self::LOCATION_SQL.' NULLS LAST')
+            ->toBase()
+            ->get();
+
+        return $rows
+            ->groupBy(fn (object $row) => self::key($row->model_id, $row->unit_id))
+            ->map(fn (Collection $groupRows) => $groupRows
+                ->map(fn (object $row) => [
+                    'location' => $row->location_name,
                     'count' => (int) $row->unit_count,
                 ])
                 ->values()
