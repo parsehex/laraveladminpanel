@@ -44,6 +44,15 @@
                 <x-admin.data-table.cell column="model">{{ $group->group_model_number ?: '-' }}</x-admin.data-table.cell>
                 <x-admin.data-table.cell column="brand" truncate title="{{ $group->group_brand ?: '-' }}">{{ $group->group_brand ?: '-' }}</x-admin.data-table.cell>
                 <x-admin.data-table.cell column="category" truncate title="{{ $group->group_category ?: '-' }}">{{ $group->group_category ?: '-' }}</x-admin.data-table.cell>
+                <x-admin.data-table.cell column="locations" class="min-w-[10rem] whitespace-normal!">
+                    <div class="flex flex-col gap-0.5">
+                        @foreach($groupLocations->get($groupKey, []) as $locationCount)
+                        <span class="{{ $locationCount['location'] === null ? 'italic text-gray-400' : '' }}">
+                            {{ $locationCount['location'] ?? 'No location' }} <span class="text-gray-500">({{ $locationCount['count'] }})</span>
+                        </span>
+                        @endforeach
+                    </div>
+                </x-admin.data-table.cell>
                 <x-admin.data-table.cell column="units" align="right" class="text-base font-bold text-gray-900">{{ $group->unit_count }}</x-admin.data-table.cell>
                 <x-admin.data-table.cell column="statuses" class="min-w-[14rem] whitespace-normal!">
                     <div class="flex flex-wrap gap-1.5">
@@ -63,15 +72,6 @@
                         <a href="{{ route('admin.trucks.show', $truckCount['truck_id']) }}" class="text-blue-700 hover:underline">
                             {{ $truckCount['truck_name'] }} <span class="text-gray-500">({{ $truckCount['count'] }})</span>
                         </a>
-                        @endforeach
-                    </div>
-                </x-admin.data-table.cell>
-                <x-admin.data-table.cell column="locations" class="min-w-[10rem] whitespace-normal!">
-                    <div class="flex flex-col gap-0.5">
-                        @foreach($groupLocations->get($groupKey, []) as $locationCount)
-                        <span class="{{ $locationCount['location'] === null ? 'italic text-gray-400' : '' }}">
-                            {{ $locationCount['location'] ?? 'No location' }} <span class="text-gray-500">({{ $locationCount['count'] }})</span>
-                        </span>
                         @endforeach
                     </div>
                 </x-admin.data-table.cell>

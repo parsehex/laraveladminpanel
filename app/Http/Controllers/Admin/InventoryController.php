@@ -768,6 +768,11 @@ class InventoryController extends Controller
                     'sort' => 'group_category',
                 ],
                 [
+                    'key' => 'locations',
+                    'label' => 'Location',
+                    'sortable' => false,
+                ],
+                [
                     'key' => 'units',
                     'label' => 'Units',
                     'align' => 'right',
@@ -781,11 +786,6 @@ class InventoryController extends Controller
                 [
                     'key' => 'trucks',
                     'label' => 'Trucks',
-                    'sortable' => false,
-                ],
-                [
-                    'key' => 'locations',
-                    'label' => 'Location',
                     'sortable' => false,
                 ],
                 [
