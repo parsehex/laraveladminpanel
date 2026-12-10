@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateUserRequest;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserAction;
+use App\Models\UserInvitation;
 use App\Support\PageSize;
 use Illuminate\Http\Request;
 
@@ -44,7 +45,15 @@ class UserController extends Controller
         $users = PageSize::paginate($query->latest(), $request);
         $filterRoles = Role::query()->orderBy('name')->pluck('name');
 
-        return view('admin.users.index', compact('users', 'filterRoles'));
+        $canInvite = $request->user()->can('users.create');
+        $inviteRoles = $canInvite
+            ? Role::query()->where('guard_name', 'web')->orderBy('name')->pluck('name')
+            : collect();
+        $pendingInvitations = $canInvite
+            ? UserInvitation::query()->pending()->with('creator')->latest()->get()
+            : collect();
+
+        return view('admin.users.index', compact('users', 'filterRoles', 'canInvite', 'inviteRoles', 'pendingInvitations'));
     }
 
     public function create()
@@ -58,7 +67,6 @@ class UserController extends Controller
     {
         $data = $request->validated();
         $roleName = $data['role'];
-        unset($data['registration_code']);
 
         $user = User::create($data);
         $user->syncRoles([$roleName]);

@@ -30,8 +30,10 @@ use App\Http\Controllers\Admin\TruckApplianceController;
 use App\Http\Controllers\Admin\TruckController;
 use App\Http\Controllers\Admin\UserActionController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\UserInvitationController;
 use App\Http\Controllers\Admin\UserPreferenceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\InvitationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -47,6 +49,11 @@ Route::get('/', function () {
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
+
+    Route::middleware('throttle:20,1')->group(function () {
+        Route::get('/invite/{token}', [InvitationController::class, 'show'])->name('invitation.show');
+        Route::post('/invite/{token}', [InvitationController::class, 'accept'])->name('invitation.accept');
+    });
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
@@ -125,6 +132,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         ->middleware('permission:kits.manage|kit-parts.create')
         ->name('dropdowns.kit-parts.store');
 
+    Route::post('users/invitations', [UserInvitationController::class, 'store'])
+        ->name('users.invitations.store');
+    Route::delete('users/invitations/{invitation}', [UserInvitationController::class, 'destroy'])
+        ->name('users.invitations.destroy');
     Route::resource('users', UserController::class);
 
     Route::resource('roles', RoleController::class)->except(['show']);

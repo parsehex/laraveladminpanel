@@ -19,7 +19,6 @@
             <x-form.input name="email" label="Email Address" type="email" required="true" />
             <x-form.input name="password" label="Password" type="password" required="true" />
             <x-form.input name="password_confirmation" label="Confirm Password" type="password" required="true" />
-            <x-form.input name="registration_code" label="Registration Code" type="text" required="true" />
             
             <x-form.select name="role" label="Role" :options="$roles" required="true" />
             <x-form.select name="platform" label="Kit Platform" :options="['' => 'All / Not assigned', 'amazon' => 'Amazon', 'shopify' => 'Shopify']" />
