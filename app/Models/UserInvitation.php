@@ -48,7 +48,7 @@ class UserInvitation extends Model
      */
     public static function issue(array $attributes, User $createdBy): array
     {
-        $plainToken = Str::random(48);
+        $plainToken = Str::random(32);
 
         $invitation = static::query()->create([
             ...$attributes,

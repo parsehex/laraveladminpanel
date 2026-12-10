@@ -19,7 +19,7 @@ class UserInvitationFactory extends Factory
     public function definition(): array
     {
         return [
-            'token_hash' => UserInvitation::hashToken(Str::random(48)),
+            'token_hash' => UserInvitation::hashToken(Str::random(32)),
             'role' => 'technician',
             'expires_at' => now()->addDays(UserInvitation::VALID_FOR_DAYS),
         ];
