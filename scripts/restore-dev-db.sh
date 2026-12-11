@@ -17,6 +17,9 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# shellcheck source=lib/dumps.sh
+source "$ROOT_DIR/scripts/lib/dumps.sh"
+
 if [[ -f .env ]]; then
   set -a
   # shellcheck disable=SC1091
@@ -24,79 +27,11 @@ if [[ -f .env ]]; then
   set +a
 fi
 
-DUMP_DIR="${DUMP_DIR:-storage/app/db-dumps}"
 TARGET_DB="${DB_DATABASE:-laravel_admin}"
 PGHOST="${DB_HOST:-127.0.0.1}"
 PGPORT="${DB_PORT:-5432}"
 PGUSER="${DB_USERNAME:-postgres}"
 export PGPASSWORD="${DB_PASSWORD:-}"
-
-resolve_dump_file() {
-  if [[ $# -ge 1 && -n "${1:-}" ]]; then
-    printf '%s\n' "$1"
-    return
-  fi
-
-  if [[ ! -d "$DUMP_DIR" ]]; then
-    echo "No dump path given and dump directory missing: $DUMP_DIR" >&2
-    echo "Pass a file: bash scripts/restore-dev-db.sh path/to/backup.sql.gz" >&2
-    exit 1
-  fi
-
-  local latest
-  latest="$(find "$DUMP_DIR" -type f \( \
-      -name '*.dump' -o -name '*.sql' -o -name '*.sql.gz' -o -name '*.gz' -o -name '*.backup' \
-    \) -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -n 1 || true)"
-
-  if [[ -z "$latest" ]]; then
-    echo "No dump path given and no dumps found in $DUMP_DIR" >&2
-    echo "Drop a Dokploy/Postgres backup there, or pass a path explicitly." >&2
-    exit 1
-  fi
-
-  printf '%s\n' "$latest"
-}
-
-file_magic_hex() {
-  od -An -tx1 -N5 "$1" | tr -d ' \n'
-}
-
-peek_bytes() {
-  # $1=file $2=count — raw bytes from start of possibly-gzipped content
-  local file="$1"
-  local count="$2"
-  local magic
-  magic="$(file_magic_hex "$file")"
-
-  if [[ "$magic" == 1f8b* ]]; then
-    gunzip -c "$file" | head -c "$count"
-  else
-    head -c "$count" "$file"
-  fi
-}
-
-detect_format() {
-  local file="$1"
-  local magic peek
-  magic="$(file_magic_hex "$file")"
-
-  if [[ "$magic" == 1f8b* ]]; then
-    peek="$(peek_bytes "$file" 5 | tr -d '\0' || true)"
-    if [[ "$peek" == PGDMP* ]]; then
-      echo "gzip-custom"
-    else
-      echo "gzip-sql"
-    fi
-    return
-  fi
-
-  peek="$(peek_bytes "$file" 5 | tr -d '\0' || true)"
-  if [[ "$peek" == PGDMP* ]]; then
-    echo "custom"
-  else
-    echo "sql"
-  fi
-}
 
 DUMP_FILE="$(resolve_dump_file "${1:-}")"
 

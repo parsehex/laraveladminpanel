@@ -188,6 +188,9 @@
                                 <div class="ml-4">
                                     <div class="text-sm font-medium text-gray-900">{{ $user->name }}</div>
                                     <div class="text-sm text-gray-500">{{ $user->email }}</div>
+                                    @if ($user->authentik_id)
+                                        <div class="mt-0.5 text-xs text-slate-500" title="Signs in with Authentik"><i class="fas fa-shield-halved mr-1"></i>Authentik</div>
+                                    @endif
                                 </div>
                             </div>
                         </td>

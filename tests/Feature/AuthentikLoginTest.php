@@ -274,6 +274,23 @@ class AuthentikLoginTest extends TestCase
         $this->assertAuthenticatedAs($technician);
     }
 
+    public function test_the_users_list_marks_who_signs_in_with_authentik(): void
+    {
+        $admin = User::factory()->admin()->active()->create();
+        $linked = User::factory()->active()->create(['name' => 'Linked Person']);
+        $linked->forceFill(['authentik_id' => 'authentik-sub-1'])->save();
+
+        $this->actingAs($admin)->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['Linked Person', 'Signs in with Authentik']);
+
+        $linked->forceFill(['authentik_id' => null])->save();
+
+        $this->actingAs($admin)->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertDontSee('Signs in with Authentik');
+    }
+
     public function test_password_login_can_be_turned_off(): void
     {
         config(['authorization.password_login' => false]);
