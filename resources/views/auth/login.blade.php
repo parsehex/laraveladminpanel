@@ -26,6 +26,33 @@
                 <p class="mt-2 text-sm text-gray-600">Sign in to your account to continue</p>
             </div>
             
+            @php
+                $authentikEnabled = \App\Support\AuthentikLogin::isConfigured();
+                $passwordLoginEnabled = \App\Support\AuthentikLogin::passwordLoginEnabled();
+            @endphp
+
+            @if ($authentikEnabled)
+                <a href="{{ route('auth.authentik.redirect') }}"
+                   class="flex w-full items-center justify-center rounded-md bg-slate-900 px-4 py-3 font-semibold text-white transition duration-150 ease-in-out hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-500/20">
+                    <i class="fas fa-shield-halved mr-2"></i>
+                    {{ \App\Support\AuthentikLogin::buttonLabel() }}
+                </a>
+                @error('authentik')
+                    <p class="mt-3 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+
+                @if ($passwordLoginEnabled)
+                    <div class="my-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                        <span class="h-px flex-1 bg-gray-200"></span>
+                        or use your password
+                        <span class="h-px flex-1 bg-gray-200"></span>
+                    </div>
+                @endif
+            @elseif (! $passwordLoginEnabled)
+                <p class="text-center text-sm text-gray-600">Sign-in is not available right now. Please contact an administrator.</p>
+            @endif
+
+            @if ($passwordLoginEnabled)
             <form method="POST" action="{{ route('login') }}" class="space-y-6">
                 @csrf
                 
@@ -87,6 +114,7 @@
                     Sign In
                 </button>
             </form>
+            @endif
 <!--
             <div class="mt-6 text-center rounded-md border border-slate-200 bg-slate-50/80 p-4">
                 <p class="text-xs leading-5 text-gray-600">

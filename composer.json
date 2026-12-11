@@ -13,7 +13,9 @@
         "guzzlehttp/guzzle": "^7.2",
         "laravel/framework": "^13.0",
         "laravel/sanctum": "^4.0",
+        "laravel/socialite": "^5.33",
         "laravel/tinker": "^3.0",
+        "socialiteproviders/authentik": "^5.3",
         "spatie/laravel-permission": "^6.25"
     },
     "require-dev": {

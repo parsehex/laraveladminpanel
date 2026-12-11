@@ -33,6 +33,27 @@
         </form>
     </div>
 
+    @if (\App\Support\AuthentikLogin::isConfigured())
+        <div id="authentik" class="mt-6 bg-white rounded-lg shadow p-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-900"><i class="fas fa-shield-halved mr-2 text-slate-500"></i>Authentik sign-in</h2>
+                    @if ($user->authentik_id)
+                        <p class="mt-1 text-sm text-green-700"><i class="fas fa-check-circle mr-1"></i>Connected. You can sign in with the “{{ \App\Support\AuthentikLogin::buttonLabel() }}” button.</p>
+                    @else
+                        <p class="mt-1 text-sm text-gray-600">Connect your Authentik account to sign in here without a password.</p>
+                    @endif
+                </div>
+                <form method="POST" action="{{ route('admin.profile.authentik.connect') }}">
+                    @csrf
+                    <button type="submit" class="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">
+                        <i class="fas fa-link mr-2"></i>{{ $user->authentik_id ? 'Reconnect' : 'Connect Authentik' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    @endif
+
     <div id="api-access" class="mt-6 bg-white rounded-lg shadow overflow-hidden">
         <div class="bg-slate-700 px-6 py-4">
             <h2 class="text-xl font-semibold text-white">API access</h2>

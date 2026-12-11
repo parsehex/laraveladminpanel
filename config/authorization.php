@@ -15,6 +15,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Email/password sign-in
+    |--------------------------------------------------------------------------
+    |
+    | Set AUTH_PASSWORD_LOGIN=false to hide the password form and refuse
+    | password sign-ins once everyone signs in through Authentik.
+    |
+    */
+    'password_login' => (bool) env('AUTH_PASSWORD_LOGIN', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Roles that may access the admin panel (session "staff")
     |--------------------------------------------------------------------------
     */

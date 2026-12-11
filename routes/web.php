@@ -33,6 +33,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserInvitationController;
 use App\Http\Controllers\Admin\UserPreferenceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AuthentikController;
 use App\Http\Controllers\InvitationController;
 use Illuminate\Support\Facades\Route;
 
@@ -49,12 +50,17 @@ Route::get('/', function () {
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
+    Route::get('/auth/authentik', [AuthentikController::class, 'redirect'])->name('auth.authentik.redirect');
 
     Route::middleware('throttle:20,1')->group(function () {
         Route::get('/invite/{token}', [InvitationController::class, 'show'])->name('invitation.show');
         Route::post('/invite/{token}', [InvitationController::class, 'accept'])->name('invitation.accept');
     });
 });
+
+Route::get('/auth/authentik/callback', [AuthentikController::class, 'callback'])
+    ->middleware('throttle:20,1')
+    ->name('auth.authentik.callback');
 
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
@@ -78,6 +84,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         ->name('profile.password.edit');
     Route::put('/profile/change-password', [ProfileController::class, 'updatePassword'])
         ->name('profile.password.update');
+    Route::post('/profile/authentik', [AuthentikController::class, 'connect'])
+        ->name('profile.authentik.connect');
     Route::post('/profile/api-tokens', [ApiTokenController::class, 'store'])
         ->name('profile.api-tokens.store');
     Route::delete('/profile/api-tokens/{tokenId}', [ApiTokenController::class, 'destroy'])

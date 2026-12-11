@@ -31,4 +31,19 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    /*
+    | Sign-in through Authentik (OpenID Connect). The button appears once base_url,
+    | client_id and client_secret are set. redirect defaults to the
+    | auth.authentik.callback route on the current host. logout_url is optional:
+    | when set, signing out of this app also sends Authentik-signed-in users there.
+    */
+    'authentik' => [
+        'base_url' => env('AUTHENTIK_BASE_URL'),
+        'client_id' => env('AUTHENTIK_CLIENT_ID'),
+        'client_secret' => env('AUTHENTIK_CLIENT_SECRET'),
+        'redirect' => env('AUTHENTIK_REDIRECT_URI'),
+        'logout_url' => env('AUTHENTIK_LOGOUT_URL'),
+        'button_label' => env('AUTHENTIK_BUTTON_LABEL', 'Sign in with Authentik'),
+    ],
+
 ];
