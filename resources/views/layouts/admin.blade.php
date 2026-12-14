@@ -251,6 +251,7 @@
     <div x-data="{ sidebarOpen: false, sidebarCollapsed: document.documentElement.classList.contains('sidebar-collapsed') }"
          x-effect="document.body.classList.toggle('overflow-hidden', sidebarOpen); document.documentElement.classList.toggle('sidebar-collapsed', sidebarCollapsed); localStorage.setItem('sidebarCollapsed', sidebarCollapsed ? '1' : '0'); if (sidebarOpen) { $nextTick(() => window.scrollSidebarToActiveLink?.()) }"
          class="flex h-screen flex-col overflow-hidden">
+        <x-admin.moved-banner />
         <div class="app-shell flex min-h-0 flex-1 overflow-hidden">
             <div x-cloak x-show="sidebarOpen" x-transition.opacity @click="sidebarOpen = false" class="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-sm lg:hidden"></div>
 
